@@ -41,3 +41,19 @@ ORGEKWO uses one unified Supabase project:
   - `LibrosaPyinPitchExtractor` (`app/processing/pitch.py`) — monophonic pitch contour & note events for Instrument Practice Companion.
   - `MidoMIDIBuilder` (`app/processing/midi.py`) & `FluidSynthRenderer` (`app/processing/synthesis.py` + `MuseScore_General.sf3`) — multi-track Standard MIDI and SoundFont WAV synthesis for Composition Studio (`JobType.AUDIO_RENDERING`).
   - `OrgekwoAudioMixerAndMaster` (`app/processing/mixing.py`), `LoudnessMasterProcessor` (`app/processing/mastering.py`), and `AudioFormatExporter` (`app/processing/exporter.py`) — ITU-R BS.1770-4 loudness normalization and WAV/FLAC/MP3 export.
+  - `AudioValidation` (`app/audio/validation.py`) — Magic-byte container verification, SHA-256 checksums, non-destructive trim windows, and 44.1 kHz canonical WAV preparation.
+
+---
+
+## 4. Deployment Topology (Vercel Frontend + Dedicated Music Engine Host)
+
+- **Frontend / SSR (`/` and TanStack Start routes) -> Vercel:**
+  - Configured via `nitro: { preset: "vercel" }` in `vite.config.ts` (emits Vercel Build Output API v3 into `.vercel/output`; Lovable sandbox builds automatically override internally with `cloudflare-module`).
+  - Required frontend environment variables on Vercel: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_MUSIC_ENGINE_URL` (pointing to the deployed HTTPS FastAPI Music Engine origin).
+  - Never expose `SUPABASE_SERVICE_ROLE_KEY` or server secrets in client/`VITE_*` variables.
+- **Python Audio & Music Processing Engine (`services/music-engine/`) -> Separate Container/Worker Host:**
+  - **Cannot** run on Vercel Serverless Functions because it requires OS-level native binaries (`ffmpeg`, `ffprobe`, `fluidsynth`), an external MIT SoundFont (`MuseScore_General.sf3`), stateful temp audio workspaces, and long-running background jobs (`librosa`, FluidSynth rendering, FFmpeg encoding) exceeding serverless execution limits.
+  - Deploy separately (e.g. Railway, Render, Fly.io, or Cloud Run/VM with Docker) as two processes backed by managed Valkey/Redis:
+    1. HTTP API intake: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+    2. Durable background worker: `arq app.worker.WorkerSettings` (`MUSIC_ENGINE_QUEUE_BACKEND=arq`)
+  - Required host environment variables: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET` (or JWKS/remote verification), `MUSIC_ENGINE_CORS_ORIGINS` (including the Vercel production/preview origins), `MUSIC_ENGINE_REDIS_URL`, `MUSIC_ENGINE_SOUNDFONT_PATH` / `MUSIC_ENGINE_SOUNDFONT_DIR`, `FFMPEG_BIN`, `FFPROBE_BIN`, and `FLUIDSYNTH_BIN`.

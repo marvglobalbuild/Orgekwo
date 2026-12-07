@@ -35,7 +35,9 @@ async function testRouteHydration(path: string, clientReducedMotion = false) {
     options: { shellComponent?: unknown };
   };
   const origShell = rootRoute.options.shellComponent;
-  rootRoute.options.shellComponent = ({ children }: { children: React.ReactNode }) => <>{children}</>;
+  rootRoute.options.shellComponent = ({ children }: { children: React.ReactNode }) => (
+    <>{children}</>
+  );
 
   let serverHtml = "";
   try {
@@ -127,28 +129,37 @@ describe("SSR hydration parity", () => {
   it("matches live dev server SSR HTML on /", async () => {
     const res = await fetch("http://localhost:3000/");
     const liveHtml = await res.text();
-    const bodyMatch = liveHtml.match(/<body[^>]*>([\s\S]*)<\/body>/);
+    const headMatch = liveHtml.match(/<head[^>]*>([\s\S]*?)<\/head>/);
+    const bodyMatch = liveHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/);
+    expect(headMatch).toBeTruthy();
     expect(bodyMatch).toBeTruthy();
-    // Strip dev scripts and data-tsd-source to compare DOM structure/attributes
-    const liveBody = bodyMatch![1]!
-      .replace(/<script[\s\S]*?<\/script>/g, "")
-      .replace(/\sdata-tsd-source="[^"]*"/g, "")
-      .replace(/<!--\$-->/g, "")
-      .replace(/<!--\/\$-->/g, "");
 
-    const container = document.createElement("div");
-    container.innerHTML = liveBody;
-    document.body.appendChild(container);
+    // Remove dev-only source attributes and self-removing SSR stream scripts (which remove
+    // themselves in the browser before hydrateRoot runs), while preserving real DOM and Suspense markers.
+    const cleanHead = headMatch![1]!.replace(/\sdata-tsd-source="[^"]*"/g, "");
+    const cleanBody = bodyMatch![1]!
+      .replace(/\sdata-tsd-source="[^"]*"/g, "")
+      .replace(/<script\b[^>]*\bdata-tsr-stream-part\b[^>]*>[\s\S]*?<\/script>/g, "")
+      .replace(/<script>[\s\S]*?document\.currentScript\.remove\(\)[\s\S]*?<\/script>/g, "");
+
+    const devStyleMatch = cleanHead.match(
+      /<link\b[^>]*href="([^"]*\/@tanstack-start\/styles\.css[^"]*)"/,
+    );
+    const devClientMatch = cleanHead.match(/<link\b[^>]*rel="modulepreload"[^>]*href="([^"]+)"/);
+
+    const prevLang = document.documentElement.lang;
+    const prevHead = document.head.innerHTML;
+    const prevBody = document.body.innerHTML;
+
+    document.documentElement.lang = "en";
+    document.head.innerHTML = cleanHead;
+    document.body.innerHTML = cleanBody;
 
     const errors: string[] = [];
     const origError = console.error;
     console.error = (...args: unknown[]) => {
       errors.push(args.map((a) => String(a)).join(" "));
     };
-
-    const rootRoute = routeTree as unknown as { options: { shellComponent?: unknown } };
-    const origShell = rootRoute.options.shellComponent;
-    rootRoute.options.shellComponent = ({ children }: { children: React.ReactNode }) => <>{children}</>;
 
     try {
       const clientHistory = createMemoryHistory({ initialEntries: ["/"] });
@@ -158,11 +169,42 @@ describe("SSR hydration parity", () => {
         history: clientHistory,
         context: { queryClient: clientQueryClient },
       });
+
+      const rootAssets: {
+        preloads?: string[];
+        scripts?: Array<{ tag: "script"; attrs: Record<string, string | boolean> }>;
+        css?: Array<{ href: string; "data-tanstack-router-dev-styles"?: true }>;
+      } = {};
+      if (devClientMatch?.[1]) {
+        rootAssets.preloads = [devClientMatch[1]];
+        rootAssets.scripts = [
+          {
+            tag: "script",
+            attrs: { type: "module", async: true, src: devClientMatch[1] },
+          },
+        ];
+      }
+      if (devStyleMatch?.[1]) {
+        rootAssets.css = [
+          {
+            href: devStyleMatch[1],
+            "data-tanstack-router-dev-styles": true,
+          },
+        ];
+      }
+      clientRouter.ssr = {
+        manifest: {
+          routes: {
+            __root__: rootAssets,
+          },
+        },
+      };
+
       await clientRouter.load();
 
       let root: ReturnType<typeof hydrateRoot> | undefined;
       await act(async () => {
-        root = hydrateRoot(container, <RouterProvider router={clientRouter} />, {
+        root = hydrateRoot(document, <RouterProvider router={clientRouter} />, {
           onRecoverableError(err) {
             errors.push(`RECOVERABLE: ${String(err)}`);
           },
@@ -172,12 +214,13 @@ describe("SSR hydration parity", () => {
         root?.unmount();
       });
     } finally {
-      rootRoute.options.shellComponent = origShell;
       console.error = origError;
-      container.remove();
+      document.documentElement.lang = prevLang;
+      document.head.innerHTML = prevHead;
+      document.body.innerHTML = prevBody;
     }
 
     const filtered = errors.filter((e) => !e.includes("not configured to support act"));
     expect(filtered).toEqual([]);
-  });
+  }, 15_000);
 });

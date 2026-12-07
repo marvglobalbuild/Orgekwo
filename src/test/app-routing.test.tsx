@@ -79,7 +79,7 @@ describe("App routing", () => {
     const router = createAppRouter();
     expect("/learn/accompaniment" in router.routesByPath).toBe(false);
     const matches = router.matchRoutes("/learn/accompaniment");
-    expect(matches.some((m) => m.routeId === "/learn/accompaniment")).toBe(false);
+    expect(matches.some((m) => (m.routeId as string) === "/learn/accompaniment")).toBe(false);
   });
 });
 

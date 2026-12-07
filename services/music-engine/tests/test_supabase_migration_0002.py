@@ -12,11 +12,12 @@ from datetime import datetime, timezone
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MIGRATION_0001 = REPO_ROOT / "supabase" / "migrations" / "0001_initial_schema.sql"
 MIGRATION_0002 = REPO_ROOT / "supabase" / "migrations" / "0002_music_intelligence_storage_and_jobs.sql"
+MIGRATION_0003 = REPO_ROOT / "supabase" / "migrations" / "0003_orgekwo_realignment.sql"
 
 
-def _read_sql() -> str:
-    assert MIGRATION_0002.exists(), f"Missing migration file: {MIGRATION_0002}"
-    return MIGRATION_0002.read_text(encoding="utf-8")
+def _read_sql(path: Path = MIGRATION_0002) -> str:
+    assert path.exists(), f"Missing migration file: {path}"
+    return path.read_text(encoding="utf-8")
 
 
 def _strip_sql_comments(sql: str) -> str:
@@ -95,13 +96,17 @@ def test_migration_0002_defines_required_audio_assets_and_processing_jobs_column
     ]:
         assert col in lower, f"Missing expected processing_jobs column definition: {col}"
 
-    # All 7 JobTypes and 5 JobStatuses match Python enums
+    # Active JobTypes and all JobStatuses match Python enums in 0002;
+    # AudioFormat extensions (opus, video, midi) are added non-destructively in 0003.
+    combined_lower = lower + "\n" + _strip_sql_comments(_read_sql(MIGRATION_0003)).lower()
     for jt in JobType:
         assert f"'{jt.value}'" in lower, f"Missing JobType '{jt.value}' in SQL check constraint"
     for js in JobStatus:
         assert f"'{js.value}'" in lower, f"Missing JobStatus '{js.value}' in SQL check constraint"
     for fmt in AudioFormat:
-        assert f"'{fmt.value}'" in lower, f"Missing AudioFormat '{fmt.value}' in SQL check constraint"
+        assert f"'{fmt.value}'" in combined_lower, (
+            f"Missing AudioFormat '{fmt.value}' across migrations 0002 + 0003"
+        )
 
 
 def test_migration_0002_matches_supabase_job_repository_serialized_keys():
@@ -158,13 +163,17 @@ def test_migration_0002_enforces_rls_least_privilege_and_private_storage_bucket(
     ]:
         assert policy_name in lower, f"Missing expected RLS policy: {policy_name}"
 
-    # Storage bucket is explicitly private (public = false) and allowlists all engine audio MIME types
+    # Storage bucket is explicitly private (public = false) in 0002 and allowlists all engine
+    # audio/video/MIDI MIME types across additive realignment migration 0003.
+    lower_0003 = _strip_sql_comments(_read_sql(MIGRATION_0003)).lower()
     assert "insert into storage.buckets" in lower
     assert "'sonora-audio'" in lower
     assert "public = false" in lower
     for mime_list in FORMAT_MIME_TYPES.values():
         for mime in mime_list:
-            assert f"'{mime}'" in lower, f"Missing audio MIME type '{mime}' in storage bucket allowlist"
+            assert f"'{mime}'" in lower_0003, (
+                f"Missing media MIME type '{mime}' in additive storage bucket allowlist (migration 0003)"
+            )
 
     # Namespace isolation via storage.foldername(name)[1] = auth.uid()::text
     assert "(storage.foldername(name))[1] = auth.uid()::text" in lower
@@ -243,4 +252,60 @@ def test_migration_0002_audit_correction_2_strict_storage_owner_id_checks():
     # Exactly three strict owner_id = auth.uid()::text checks (INSERT, UPDATE USING, UPDATE WITH CHECK)
     strict_checks = re.findall(r"and\s+owner_id\s*=\s*auth\.uid\(\)::text", storage_section)
     assert len(strict_checks) == 3, f"Expected 3 strict owner_id checks, found {len(strict_checks)}"
+
+
+def test_migration_0003_orgekwo_realignment_is_additive_and_consistent():
+    code = _strip_sql_comments(_read_sql(MIGRATION_0003))
+    lower = code.lower()
+
+    assert re.search(r"^\s*begin;\s*$", lower, re.MULTILINE)
+    assert re.search(r"^\s*commit;\s*$", lower, re.MULTILINE)
+    assert code.count("$$") % 2 == 0
+
+    for pattern in [
+        r"\bdrop\s+table\b",
+        r"\bdrop\s+schema\b",
+        r"\bdrop\s+type\b",
+        r"\bdrop\s+policy\b",
+        r"\btruncate\s+table\b",
+        r"\bdelete\s+from\b",
+    ]:
+        assert not re.search(pattern, lower), f"Forbidden destructive statement in 0003: {pattern}"
+
+    # Preserves both legacy sonora-audio and new orgekwo-audio buckets privately (public = false)
+    assert "'orgekwo-audio'" in lower
+    assert "'sonora-audio'" in lower
+    assert "public = false" in lower
+
+    # Preserves MusicXML MIME types from 0002 while expanding audio/video/MIDI MIME allowlist
+    for expected_mime in [
+        "application/vnd.recordare.musicxml+xml",
+        "application/vnd.recordare.musicxml",
+        "application/xml",
+    ]:
+        assert f"'{expected_mime}'" in lower, f"0003 dropped MusicXML MIME type '{expected_mime}'"
+
+    # Replaces original 0002 check constraint names cleanly instead of adding orphaned constraints
+    for constraint_name in [
+        "audio_assets_bucket_allowed",
+        "audio_assets_size_bytes_bounds",
+        "audio_assets_mime_type_valid",
+        "audio_assets_detected_format_allowed",
+    ]:
+        assert f"drop constraint if exists {constraint_name}" in lower
+        assert f"add constraint {constraint_name}" in lower
+
+    # Enforces 0002 security invariants on orgekwo-audio storage policies & updates audio_assets RLS in place
+    for policy_name in [
+        "orgekwo_audio_objects_select_own",
+        "orgekwo_audio_objects_insert_own",
+        "orgekwo_audio_objects_update_own",
+        "orgekwo_audio_objects_delete_own",
+    ]:
+        assert policy_name in lower
+    assert len(re.findall(r"public\.is_valid_user_audio_path\(auth\.uid\(\),\s*name\)", lower)) == 5
+    assert len(re.findall(r"and\s+owner_id\s*=\s*auth\.uid\(\)::text", lower)) == 3
+    assert "alter policy audio_assets_insert_own" in lower
+    assert "alter policy audio_assets_update_own" in lower
+
 
