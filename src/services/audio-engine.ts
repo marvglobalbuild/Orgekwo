@@ -4,16 +4,15 @@ import { supabase } from "@/lib/supabase";
 
 import type {
   ArtifactSignedUrlResponse,
+  AudioEngineResult,
+  AudioEngineService,
   AudioUploadOptions,
   AudioUploadResponse,
   CancelMusicJobResponse,
   CreateMusicJobRequest,
-  DownloadedArtifactPayload,
   InstrumentDiagnostics,
   MusicEngineCapabilities,
   MusicEngineHealth,
-  MusicIntelligenceResult,
-  MusicIntelligenceService,
   MusicProcessingJob,
 } from "./contracts";
 
@@ -43,10 +42,7 @@ export const SUPPORTED_VIDEO_EXTENSIONS = [
   ".avi",
 ] as const;
 
-export const SUPPORTED_MIDI_EXTENSIONS = [
-  ".mid",
-  ".midi",
-] as const;
+export const SUPPORTED_MIDI_EXTENSIONS = [".mid", ".midi"] as const;
 
 export const ALL_SUPPORTED_MEDIA_EXTENSIONS = [
   ...SUPPORTED_AUDIO_EXTENSIONS,
@@ -118,9 +114,8 @@ function isSupabaseProjectHostname(hostname: string): boolean {
 }
 
 /**
- * Centralized validation for the Music Intelligence Engine base URL.
- * Treats missing, empty, malformed, or Supabase project (*.supabase.co) URLs as unconfigured
- * without silently substituting any other endpoint.
+ * Centralized validation for the ORGEKWO Audio & Music Processing Engine base URL.
+ * Rejects missing, empty, malformed, or Supabase project (*.supabase.co) URLs cleanly.
  */
 export function validateMusicEngineUrl(rawUrl: unknown): MusicEngineUrlValidationResult {
   if (typeof rawUrl !== "string") {
@@ -147,11 +142,12 @@ export function validateMusicEngineUrl(rawUrl: unknown): MusicEngineUrlValidatio
 }
 
 export function getMusicEngineBaseUrl(env?: MusicEngineEnvInput): string | null {
+  const metaEnv = import.meta.env as Record<string, string | undefined>;
   const raw =
     env !== undefined
       ? env.VITE_MUSIC_ENGINE_URL
-      : (import.meta.env.VITE_MUSIC_ENGINE_URL ??
-         (typeof process !== "undefined" ? process.env?.VITE_MUSIC_ENGINE_URL : undefined));
+      : (metaEnv["VITE_MUSIC_ENGINE_URL"] ??
+         (typeof process !== "undefined" ? process.env?.["VITE_MUSIC_ENGINE_URL"] : undefined));
   return validateMusicEngineUrl(raw).url;
 }
 
@@ -208,19 +204,19 @@ export function validateAudioFileForUpload(
       ext === ".mkv" ||
       ext === ".avi");
 
-  // Check if video is rejected by audio-only capabilities or filter
   if (isVideo) {
     const hasVideoSupport =
       mediaCategoryFilter === "video" ||
       mediaCategoryFilter === "all" ||
-      (allowedFormats && allowedFormats.some((f) => ["mp4", "mov", "mkv", "avi"].includes(f.toLowerCase())));
+      (allowedFormats &&
+        allowedFormats.some((f) => ["mp4", "mov", "mkv", "avi"].includes(f.toLowerCase())));
 
     if (!hasVideoSupport) {
       return {
         valid: false,
         code: "VIDEO_NOT_SUPPORTED",
         message:
-          "Video uploads are not supported. Upload an audio recording (WAV, MP3, FLAC, M4A, AAC, OGG, or WebM audio) or switch to the Video tab.",
+          "Video uploads are not accepted in audio-only mode. Upload WAV, MP3, FLAC, M4A, AAC, OGG, or WebM audio.",
       };
     }
   }
@@ -229,7 +225,7 @@ export function validateAudioFileForUpload(
     return {
       valid: false,
       code: "MIDI_NOT_SUPPORTED_IN_AUDIO_MODE",
-      message: "MIDI files should be uploaded using the MIDI tab.",
+      message: "MIDI files must be uploaded in MIDI mode.",
     };
   }
 
@@ -244,7 +240,11 @@ export function validateAudioFileForUpload(
     const maxMb = Math.round(effectiveMaxBytes / (1024 * 1024));
     return {
       valid: false,
-      code: isVideo ? "VIDEO_FILE_TOO_LARGE" : isMidi ? "MIDI_FILE_TOO_LARGE" : "AUDIO_FILE_TOO_LARGE",
+      code: isVideo
+        ? "VIDEO_FILE_TOO_LARGE"
+        : isMidi
+          ? "MIDI_FILE_TOO_LARGE"
+          : "AUDIO_FILE_TOO_LARGE",
       message: `${categoryLabel} file exceeds the maximum allowed size (${maxMb} MB).`,
     };
   }
@@ -325,7 +325,7 @@ function extractStructuredErrorInfo(
   let message =
     fallbackContext === "upload"
       ? `Audio upload failed with HTTP ${status}.`
-      : `Music Intelligence Engine request failed with HTTP ${status}.`;
+      : `Audio Processing Engine request failed with HTTP ${status}.`;
   let retryable = status >= 500 || status === 429;
   let details: Record<string, unknown> | undefined;
 
@@ -368,7 +368,6 @@ function extractStructuredErrorInfo(
     }
   }
 
-  // If HTTP 400 and message is still generic, provide actionable guidance
   if (status === 400 && code === "HTTP_400") {
     message =
       "The upload request was rejected by the server (HTTP 400 Bad Request). Please verify that the file is not corrupted and try re-uploading.";
@@ -379,7 +378,7 @@ function extractStructuredErrorInfo(
 
 async function parseErrorResponse(
   response: Response,
-): Promise<Extract<MusicIntelligenceResult<never>, { status: "error" }>> {
+): Promise<Extract<AudioEngineResult<never>, { status: "error" }>> {
   let body: unknown;
   try {
     body = await response.json();
@@ -413,15 +412,15 @@ function extractFilenameFromHeader(disposition: string | null, fallbackPath: str
   return parts[parts.length - 1] || "artifact.bin";
 }
 
-export interface MusicIntelligenceClientOptions {
+export interface AudioEngineClientOptions {
   baseUrl?: string | null;
   getClient?: () => SupabaseClient | null;
   fetchImpl?: typeof fetch;
 }
 
-export function createMusicIntelligenceService(
-  options: MusicIntelligenceClientOptions = {},
-): MusicIntelligenceService {
+export function createAudioEngineService(
+  options: AudioEngineClientOptions = {},
+): AudioEngineService {
   const resolveBaseUrl = () =>
     options.baseUrl !== undefined
       ? validateMusicEngineUrl(options.baseUrl).url
@@ -431,13 +430,12 @@ export function createMusicIntelligenceService(
 
   async function resolveAccessToken(
     forceRefresh = false,
-  ): Promise<{ ok: true; token: string } | MusicIntelligenceResult<never>> {
+  ): Promise<{ ok: true; token: string } | AudioEngineResult<never>> {
     const client = getClient();
     if (!client) {
       return {
         status: "unavailable",
-        message:
-          "Supabase authentication is not configured for Music Intelligence Engine requests.",
+        message: "Supabase authentication is not configured for ORGEKWO Audio Engine requests.",
       };
     }
 
@@ -454,7 +452,6 @@ export function createMusicIntelligenceService(
 
     const { data, error } = await client.auth.getSession();
     if (error || !data.session?.access_token) {
-      // Try refreshSession once before declaring session missing
       try {
         const { data: refreshData, error: refreshErr } = await client.auth.refreshSession();
         if (!refreshErr && refreshData.session?.access_token) {
@@ -472,7 +469,6 @@ export function createMusicIntelligenceService(
       };
     }
 
-    // Proactively refresh tokens nearing expiration (within 60s of expires_at)
     const expiresAt = data.session.expires_at;
     if (typeof expiresAt === "number") {
       const nowSec = Math.floor(Date.now() / 1000);
@@ -495,13 +491,12 @@ export function createMusicIntelligenceService(
     path: string,
     init: RequestInit & { requireAuth: boolean },
     isRetry = false,
-  ): Promise<MusicIntelligenceResult<T>> {
+  ): Promise<AudioEngineResult<T>> {
     const baseUrl = resolveBaseUrl();
     if (!baseUrl) {
       return {
         status: "unavailable",
-        message:
-          "Music Intelligence Engine endpoint (VITE_MUSIC_ENGINE_URL) is not configured yet.",
+        message: "ORGEKWO Audio Engine endpoint (VITE_MUSIC_ENGINE_URL) is not configured yet.",
       };
     }
 
@@ -541,7 +536,6 @@ export function createMusicIntelligenceService(
       });
 
       if (!response.ok) {
-        // If 401 occurs on an authenticated request, attempt a single session refresh & retry
         if (response.status === 401 && init.requireAuth && !isRetry) {
           const refreshed = await resolveAccessToken(true);
           if ("ok" in refreshed) {
@@ -571,8 +565,8 @@ export function createMusicIntelligenceService(
         code: "NETWORK_ERROR",
         message:
           err instanceof Error
-            ? `Unable to reach Music Intelligence Engine: ${err.message}`
-            : "Unable to reach Music Intelligence Engine.",
+            ? `Unable to reach ORGEKWO Audio Engine: ${err.message}`
+            : "Unable to reach ORGEKWO Audio Engine.",
         retryable: true,
       };
     }
@@ -609,8 +603,7 @@ export function createMusicIntelligenceService(
       if (!baseUrl) {
         return {
           status: "unavailable",
-          message:
-            "Music Intelligence Engine endpoint (VITE_MUSIC_ENGINE_URL) is not configured yet.",
+          message: "ORGEKWO Audio Engine endpoint (VITE_MUSIC_ENGINE_URL) is not configured yet.",
         };
       }
 
@@ -622,9 +615,8 @@ export function createMusicIntelligenceService(
       const formData = new FormData();
       formData.append("file", file, sanitizeAudioFilename(file.name));
 
-      // Use XMLHttpRequest when a progress listener is provided and custom fetchImpl isn't injected
       if (uploadOpts?.onProgress && !options.fetchImpl && typeof XMLHttpRequest !== "undefined") {
-        return new Promise<MusicIntelligenceResult<AudioUploadResponse>>((resolve) => {
+        return new Promise<AudioEngineResult<AudioUploadResponse>>((resolve) => {
           const xhr = new XMLHttpRequest();
           xhr.open("POST", `${baseUrl}/api/v1/audio/upload`);
           xhr.setRequestHeader("Authorization", `Bearer ${auth.token}`);
@@ -646,8 +638,7 @@ export function createMusicIntelligenceService(
                 resolve({
                   status: "error",
                   code: "INVALID_RESPONSE",
-                  message:
-                    "Received an unreadable upload response from the Music Intelligence Engine.",
+                  message: "Received an unreadable upload response from the ORGEKWO Audio Engine.",
                   httpStatus: xhr.status,
                   retryable: true,
                 });
@@ -676,7 +667,7 @@ export function createMusicIntelligenceService(
             resolve({
               status: "error",
               code: "NETWORK_ERROR",
-              message: "Network interruption while uploading audio to Music Intelligence Engine.",
+              message: "Network interruption while uploading audio to ORGEKWO Audio Engine.",
               retryable: true,
             });
           };
@@ -778,8 +769,7 @@ export function createMusicIntelligenceService(
       if (!baseUrl) {
         return {
           status: "unavailable",
-          message:
-            "Music Intelligence Engine endpoint (VITE_MUSIC_ENGINE_URL) is not configured yet.",
+          message: "ORGEKWO Audio Engine endpoint (VITE_MUSIC_ENGINE_URL) is not configured yet.",
         };
       }
       const trimmedId = jobId.trim();
@@ -807,7 +797,6 @@ export function createMusicIntelligenceService(
           },
         });
 
-        // If 401 occurs, attempt a session refresh & retry
         if (response.status === 401) {
           const refreshed = await resolveAccessToken(true);
           if ("ok" in refreshed) {
@@ -855,4 +844,4 @@ export function createMusicIntelligenceService(
   };
 }
 
-export const musicIntelligenceService = createMusicIntelligenceService();
+export const audioEngineService = createAudioEngineService();

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/teach/")({
   head: () => ({
-    meta: [{ title: "Overview · Lecturer Workspace — THEORYLAB" }],
+    meta: [{ title: "Overview Â· Lecturer Workspace â€” ORGEKWO" }],
   }),
   component: LecturerOverviewPage,
 });
@@ -38,7 +38,7 @@ const PROPOSED_CAPABILITIES = [
     index: "03",
     title: "Student assignments",
     detail:
-      "Set work on specific concepts — from interval identification to harmonic analysis — and collect it in one place.",
+      "Set work on specific concepts â€” from interval identification to harmonic analysis â€” and collect it in one place.",
     to: "/teach/assignments",
   },
   {
@@ -59,12 +59,12 @@ function LecturerOverviewPage() {
   return (
     <div className="space-y-10">
       <PreviewNotice
-        title="Authenticated lecturer session · Cohort queries pending"
+        title="Authenticated lecturer session Â· Cohort queries pending"
         message="Your lecturer session is verified via Supabase Auth and user_roles. Class rosters, assignments and assessment telemetry below remain illustrative until live class data queries are connected."
       />
 
       <PageHeader
-        eyebrow="Lecturer Workspace · Verified Educator"
+        eyebrow="Lecturer Workspace Â· Verified Educator"
         title={`Welcome, ${lecturerName}.`}
         description="Review active cohorts, track class progress across stages, and inspect the planned seminar and assessment modules."
         action={
@@ -86,7 +86,7 @@ function LecturerOverviewPage() {
           {
             label: "Enrolled students",
             value: String(totalStudents),
-            detail: "Across Stages I–III",
+            detail: "Across Stages Iâ€“III",
           },
           {
             label: "Active assignments",
@@ -123,7 +123,7 @@ function LecturerOverviewPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {cls.level} · {cls.schedule}
+                  {cls.level} Â· {cls.schedule}
                 </p>
                 <div className="mt-3">
                   <ProgressRule
@@ -151,7 +151,7 @@ function LecturerOverviewPage() {
                 </div>
                 <p className="mt-1.5 text-sm font-medium text-foreground">{a.title}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {a.focus} · {a.dueLabel}
+                  {a.focus} Â· {a.dueLabel}
                 </p>
               </li>
             ))}

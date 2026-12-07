@@ -1,11 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 
 import { PageHeader, PreviewNotice } from "@/components/workspace/WorkspacePrimitives";
 import { LEARNING_LEVELS } from "@/content/learning-paths";
 
 export const Route = createFileRoute("/admin/curriculum")({
   head: () => ({
-    meta: [{ title: "Curriculum · Administration — THEORYLAB" }],
+    meta: [{ title: "Curriculum Â· Administration â€” ORGEKWO" }],
   }),
   component: AdminCurriculumPage,
 });

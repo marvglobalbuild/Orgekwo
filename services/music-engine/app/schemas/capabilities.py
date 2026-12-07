@@ -51,7 +51,7 @@ class EngineLimits(BaseModel):
 class EngineCapabilitiesResponse(BaseModel):
     service: str
     version: str
-    phase: str = "Phase 5.2 Run 3 - Full AI Accompaniment, Vocal Mixing, Mastering & Export"
+    phase: str = "ORGEKWO Shared Audio, Pitch, MIDI & SoundFont Engine"
     supported_formats: list[FormatCapability]
     limits: EngineLimits
     job_types: list[JobTypeCapability]

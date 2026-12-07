@@ -50,7 +50,7 @@ export function SiteFooter() {
             </ul>
           </div>
           <div>
-            <h3 className="eyebrow mb-4 text-crimson-soft">THEORYLAB</h3>
+            <h3 className="eyebrow mb-4 text-crimson-soft">ORGEKWO</h3>
             <ul className="space-y-2.5">
               <li>
                 <SectionLink hash={SECTION_IDS.about} className={linkClass}>
@@ -92,7 +92,7 @@ export function SiteFooter() {
         </nav>
       </div>
       <div className="container-editorial flex flex-col gap-3 border-t border-ink-border pt-6 pb-20 text-xs text-ink-muted sm:flex-row sm:items-center sm:justify-between md:pb-8">
-        <p>© {new Date().getFullYear()} THEORYLAB. All rights reserved.</p>
+        <p>© {new Date().getFullYear()} ORGEKWO. All rights reserved.</p>
         <SectionLink
           hash={SECTION_IDS.top}
           className="inline-flex w-fit items-center gap-1.5 text-ink-muted transition-colors hover:text-ink-foreground"

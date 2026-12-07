@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
+import { computeRealWaveformPeaks } from "@/lib/audio/recording-helpers";
 import { cn } from "@/lib/utils";
-import { computeRealWaveformPeaks } from "./studio-types";
 
-export interface RealAudioWaveformProps {
+export interface AudioWaveformProps {
   /** Real audio Blob or already-decoded AudioBuffer; waveform is computed strictly from real PCM samples. */
   audioBlob?: Blob | null;
   audioBuffer?: AudioBuffer | null;
@@ -18,7 +18,10 @@ export interface RealAudioWaveformProps {
 
 const PEAK_BAR_COUNT = 128;
 
-export function RealAudioWaveform({
+/**
+ * Reusable interactive canvas waveform decoded from real AudioBuffer/Blob PCM samples.
+ */
+export function AudioWaveform({
   audioBlob,
   audioBuffer,
   currentTimeSec,
@@ -28,7 +31,7 @@ export function RealAudioWaveform({
   accentColor = "primary",
   height = 68,
   className,
-}: RealAudioWaveformProps) {
+}: AudioWaveformProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [peaks, setPeaks] = useState<number[] | null>(null);
   const [decodeState, setDecodeState] = useState<"idle" | "decoding" | "ready" | "unavailable">(
@@ -103,7 +106,7 @@ export function RealAudioWaveform({
     const progressRatio =
       durationSec > 0 ? Math.max(0, Math.min(1, currentTimeSec / durationSec)) : 0;
     const playedColor =
-      accentColor === "crimson" ? "#b91c1c" : accentColor === "ink" ? "#1e293b" : "#1d4ed8";
+      accentColor === "crimson" ? "#C8102E" : accentColor === "ink" ? "#0F1B33" : "#1F3A93";
     const unplayedColor = "#cbd5e1";
 
     const barWidth = width / peaks.length;
@@ -120,7 +123,7 @@ export function RealAudioWaveform({
 
     if (durationSec > 0) {
       const headX = Math.round(progressRatio * width);
-      ctx.fillStyle = "#0f172a";
+      ctx.fillStyle = "#0F1B33";
       ctx.fillRect(headX, 0, 1.5, h);
     }
   }, [peaks, currentTimeSec, durationSec, accentColor]);

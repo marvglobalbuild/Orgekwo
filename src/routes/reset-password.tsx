@@ -15,9 +15,9 @@ import { authService } from "@/services";
 export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
-      { title: "Set new password — THEORYLAB" },
-      { name: "description", content: "Choose a new password for your THEORYLAB account." },
-      { property: "og:title", content: "Set new password — THEORYLAB" },
+      { title: "Set new password — ORGEKWO" },
+      { name: "description", content: "Choose a new password for your ORGEKWO account." },
+      { property: "og:title", content: "Set new password — ORGEKWO" },
       { property: "og:type", content: "website" },
       { name: "robots", content: "noindex" },
     ],
@@ -79,7 +79,7 @@ function ResetPasswordPage() {
     <AuthShell
       eyebrow="Password reset"
       title="Choose a new password."
-      intro="Set a strong password to restore full access to your THEORYLAB account."
+      intro="Set a strong password to restore full access to your ORGEKWO account."
       asideNote="Password recovery links are single-use and validated by Supabase Auth."
     >
       {!initialized ? (

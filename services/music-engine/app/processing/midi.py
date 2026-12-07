@@ -517,7 +517,7 @@ class MidoMIDIBuilder(MIDIProcessingInterface):
 
         # Track 0: Conductor / Metadata track
         meta_track = mido.MidiTrack()
-        meta_track.append(mido.MetaMessage("track_name", name="SONORA Conductor", time=0))
+        meta_track.append(mido.MetaMessage("track_name", name="ORGEKWO Conductor", time=0))
         meta_track.append(mido.MetaMessage("set_tempo", tempo=mido.bpm2tempo(tempo_bpm), time=0))
         meta_track.append(
             mido.MetaMessage(

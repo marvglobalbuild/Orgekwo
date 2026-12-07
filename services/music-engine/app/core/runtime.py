@@ -10,14 +10,12 @@ from app.jobs.assets import (
 )
 from app.jobs.queue import ArqRedisQueueBackend, InProcessQueueBackend, JobQueueBackend
 from app.jobs.repository import InMemoryJobRepository, JobRepository, SupabaseJobRepository
-from app.processing.accompaniment import AccompanimentOrchestrator
 from app.processing.analysis import LibrosaMusicalAnalyzer
-from app.processing.arranger import SonoraAccompanimentArranger
 from app.processing.exporter import AudioFormatExporter
 from app.processing.instruments import InstrumentResourceManager
 from app.processing.mastering import LoudnessMasterProcessor
 from app.processing.midi import MidoMIDIBuilder
-from app.processing.mixing import SonoraAudioMixerAndMaster
+from app.processing.mixing import OrgekwoAudioMixerAndMaster
 from app.processing.pipeline import ProcessingPipeline
 from app.processing.pitch import LibrosaPyinPitchExtractor
 from app.processing.registry import ProcessingEngineRegistry
@@ -52,24 +50,12 @@ def build_registry(settings: Settings, storage: StorageAdapter) -> ProcessingEng
     analysis = LibrosaMusicalAnalyzer()
     pitch = LibrosaPyinPitchExtractor()
     instruments = InstrumentResourceManager(settings)
-    arranger = SonoraAccompanimentArranger(instruments)
     midi = MidoMIDIBuilder()
     playback = FluidSynthRenderer(settings, instruments)
-    mixer = SonoraAudioMixerAndMaster(
+    mixer = OrgekwoAudioMixerAndMaster(
         settings=settings,
         master_processor=LoudnessMasterProcessor(),
         exporter=AudioFormatExporter(settings),
-    )
-    accompaniment = AccompanimentOrchestrator(
-        settings=settings,
-        storage=storage,
-        analysis=analysis,
-        pitch=pitch,
-        instruments=instruments,
-        arranger=arranger,
-        midi=midi,
-        renderer=playback,
-        mixer=mixer,
     )
     return ProcessingEngineRegistry(
         settings=settings,
@@ -81,7 +67,6 @@ def build_registry(settings: Settings, storage: StorageAdapter) -> ProcessingEng
         playback=playback,
         mixing=mixer,
         instruments=instruments,
-        accompaniment=accompaniment,
         storage=storage,
     )
 

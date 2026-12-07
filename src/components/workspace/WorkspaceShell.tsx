@@ -104,7 +104,7 @@ export function WorkspaceShell({
       <div className="border-b border-border px-5 py-5">
         <Link to="/" onClick={onNavigate} className="inline-flex items-center rounded-sm">
           <Wordmark />
-          <span className="sr-only">THEORYLAB Home</span>
+          <span className="sr-only">ORGEKWO Home</span>
         </Link>
         <p className="mt-3 text-xs font-medium text-foreground">{workspaceLabel}</p>
         <p className="mt-0.5 text-xs text-muted-foreground">{workspaceSubtitle}</p>

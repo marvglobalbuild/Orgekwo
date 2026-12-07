@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import { DEMO_LECTURER_RESOURCES } from "@/content/workspaces";
 
 export const Route = createFileRoute("/teach/resources")({
   head: () => ({
-    meta: [{ title: "Resources · Lecturer Workspace — THEORYLAB" }],
+    meta: [{ title: "Resources Â· Lecturer Workspace â€” ORGEKWO" }],
   }),
   component: LecturerResourcesPage,
 });
@@ -15,7 +15,7 @@ export const Route = createFileRoute("/teach/resources")({
 function LecturerResourcesPage() {
   return (
     <div className="space-y-8">
-      <PreviewNotice message="Curated teaching packs below mirror the THEORYLAB curriculum structure. Custom file uploads via Supabase Storage will be added next." />
+      <PreviewNotice message="Curated teaching packs below mirror the ORGEKWO curriculum structure. Custom file uploads via Supabase Storage will be added next." />
 
       <PageHeader
         eyebrow="Organised Teaching Resources"

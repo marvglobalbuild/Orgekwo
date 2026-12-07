@@ -464,7 +464,7 @@ async def test_generated_artifact_cleanup_all_failure_cancellation_and_isolation
     # Use JobArtifactTracker directly via execute_job_stage wrapper to simulate AccompanimentOrchestrator
     orig_exec_2 = reg_2.execute_job_stage
 
-    async def _tracked_fail_after_one(job, decoded, workspace_dir, *, artifact_tracker=None):
+    async def _tracked_fail_after_one(job, decoded, workspace_dir, *, artifact_tracker=None, on_progress=None):
         art_file = workspace_dir / "accompaniment.mid"
         art_file.write_bytes(b"MThd0001")
         obj_path = f"{job.user_id}/jobs/{job.job_id}/accompaniment.mid"
@@ -498,7 +498,7 @@ async def test_generated_artifact_cleanup_all_failure_cancellation_and_isolation
     )
     job_3 = _make_job(object_path=vocal_obj)
 
-    async def _tracked_fail_after_multi(job, decoded, workspace_dir, *, artifact_tracker=None):
+    async def _tracked_fail_after_multi(job, decoded, workspace_dir, *, artifact_tracker=None, on_progress=None):
         for name in ["accompaniment.mid", "accompaniment.wav", "stems/piano.wav"]:
             local = workspace_dir / name.replace("/", "_")
             local.write_bytes(b"generated-bytes")
@@ -528,7 +528,7 @@ async def test_generated_artifact_cleanup_all_failure_cancellation_and_isolation
     job_4 = _make_job(object_path=vocal_obj)
     cancelled_flag = False
 
-    async def _cancel_during_render(job, decoded, workspace_dir, *, artifact_tracker=None):
+    async def _cancel_during_render(job, decoded, workspace_dir, *, artifact_tracker=None, on_progress=None):
         nonlocal cancelled_flag
         local = workspace_dir / "master.wav"
         local.write_bytes(b"rendered-master")
@@ -568,7 +568,7 @@ async def test_generated_artifact_cleanup_all_failure_cancellation_and_isolation
     )
     job_5 = _make_job(object_path=vocal_obj)
 
-    async def _succeed_render(job, decoded, workspace_dir, *, artifact_tracker=None):
+    async def _succeed_render(job, decoded, workspace_dir, *, artifact_tracker=None, on_progress=None):
         refs: list[JobArtifactRef] = []
         for name in ["accompaniment.mid", "master.wav"]:
             local = workspace_dir / name
@@ -616,7 +616,7 @@ async def test_generated_artifact_cleanup_all_failure_cancellation_and_isolation
     )
     job_6 = _make_job(object_path=vocal_obj)
 
-    async def _upload_then_fail_cleanup_err(job, decoded, workspace_dir, *, artifact_tracker=None):
+    async def _upload_then_fail_cleanup_err(job, decoded, workspace_dir, *, artifact_tracker=None, on_progress=None):
         local = workspace_dir / "accompaniment.wav"
         local.write_bytes(b"wav-bytes")
         obj = f"{job.user_id}/jobs/{job.job_id}/accompaniment.wav"
@@ -649,13 +649,13 @@ async def test_generated_artifact_cleanup_all_failure_cancellation_and_isolation
 
 
 @pytest.mark.asyncio
-async def test_real_accompaniment_orchestrator_cleans_up_partial_uploads_on_mid_render_failure(
+async def test_real_render_pipeline_cleans_up_partial_uploads_on_mid_render_failure(
     test_settings: Settings,
 ) -> None:
     """
-    Verifies the real AccompanimentOrchestrator + ProcessingPipeline wiring:
-    when accompaniment.mid uploads successfully and accompaniment.wav upload fails,
-    accompaniment.mid is automatically deleted while the original vocal upload remains intact.
+    Verifies real ProcessingPipeline + artifact rollback wiring:
+    when a first rendered artifact uploads and a second upload fails,
+    the partial artifact is automatically deleted while the original upload remains intact.
     """
     from app.core.runtime import build_pipeline, build_registry
 
@@ -665,21 +665,29 @@ async def test_real_accompaniment_orchestrator_cleans_up_partial_uploads_on_mid_
     generate_sine_wav(vocal_file, duration_sec=0.8)
     original_bytes = vocal_file.read_bytes()
 
-    # Fail on the 2nd storage upload (after accompaniment.mid succeeds, when accompaniment.wav uploads)
+    # Fail on the 2nd storage upload (after first artifact succeeds, when second uploads)
     storage = _TrackingStorageWrapper(inner_storage, fail_upload_on_call=2)
     registry = build_registry(test_settings, storage)
-    pipeline = build_pipeline(test_settings, registry)
 
+    async def _two_artifact_render(job, decoded, workspace_dir, *, artifact_tracker=None, on_progress=None):
+        first = workspace_dir / "score_preview.mid"
+        first.write_bytes(b"MThd\x00\x00\x00\x06\x00\x01\x00\x01\x01\xe0")
+        first_obj = f"{job.user_id}/jobs/{job.job_id}/score_preview.mid"
+        await storage.upload_from_path("sonora-audio", first_obj, first, "audio/midi")
+        if artifact_tracker is not None:
+            artifact_tracker.record_upload("sonora-audio", first_obj)
+
+        second = workspace_dir / "master.wav"
+        second.write_bytes(b"RIFF\x24\x00\x00\x00WAVE")
+        second_obj = f"{job.user_id}/jobs/{job.job_id}/master.wav"
+        await storage.upload_from_path("sonora-audio", second_obj, second, "audio/wav")
+        return JobExecutionOutput(result={"ok": True})
+
+    registry.execute_job_stage = _two_artifact_render  # type: ignore[method-assign]
+    pipeline = build_pipeline(test_settings, registry)
     job = _make_job(
-        job_type=JobType.ACCOMPANIMENT_GENERATION,
+        job_type=JobType.AUDIO_RENDERING,
         object_path=vocal_obj,
-    ).model_copy(
-        update={
-            "parameters": {
-                "instruments": ["piano"],
-                "render_individual_stems": False,
-            }
-        }
     )
 
     result = await pipeline.run(job, lambda j: j, lambda: False)
@@ -687,11 +695,10 @@ async def test_real_accompaniment_orchestrator_cleans_up_partial_uploads_on_mid_
     assert result.error is not None
     assert result.error.code == "STORAGE_UPLOAD_FAILED"
 
-    midi_path = f"{USER_A_ID}/jobs/{job.job_id}/accompaniment.mid"
+    midi_path = f"{USER_A_ID}/jobs/{job.job_id}/score_preview.mid"
     assert ("sonora-audio", midi_path) in storage.upload_calls
     assert storage.delete_calls == [("sonora-audio", midi_path)]
     assert not (test_settings.local_storage_path / "sonora-audio" / midi_path).exists()
-    # Original uploaded vocal recording is strictly untouched
     assert vocal_file.read_bytes() == original_bytes
 
 

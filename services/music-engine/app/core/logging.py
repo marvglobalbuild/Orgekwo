@@ -63,7 +63,7 @@ class DynamicStdoutHandler(logging.StreamHandler):
 
 
 def configure_logging(level: str = "INFO") -> None:
-    root_logger = logging.getLogger("sonora_music_engine")
+    root_logger = logging.getLogger("orgekwo_music_engine")
     root_logger.setLevel(getattr(logging, level.upper(), logging.INFO))
     root_logger.handlers.clear()
 
@@ -74,4 +74,4 @@ def configure_logging(level: str = "INFO") -> None:
 
 
 def get_logger(name: str) -> logging.Logger:
-    return logging.getLogger(f"sonora_music_engine.{name}")
+    return logging.getLogger(f"orgekwo_music_engine.{name}")

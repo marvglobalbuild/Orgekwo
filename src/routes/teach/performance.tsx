@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 
 import {
   MetricStrip,
@@ -11,7 +11,7 @@ import { DEMO_LECTURER_SNAPSHOT } from "@/content/workspaces";
 
 export const Route = createFileRoute("/teach/performance")({
   head: () => ({
-    meta: [{ title: "Performance · Lecturer Workspace — THEORYLAB" }],
+    meta: [{ title: "Performance Â· Lecturer Workspace â€” ORGEKWO" }],
   }),
   component: LecturerPerformancePage,
 });

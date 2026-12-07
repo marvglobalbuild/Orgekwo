@@ -69,7 +69,7 @@ def create_app(
         resolved_settings.temp_path.mkdir(parents=True, exist_ok=True)
         application.state.started_monotonic = time.monotonic()
         logger.info(
-            "Started SONORA Music Intelligence Engine (queue_backend=%s)",
+            "Started ORGEKWO Audio & Music Processing Engine (queue_backend=%s)",
             job_manager.queue_backend_name,
             extra={
                 "status": "started",
@@ -81,7 +81,7 @@ def create_app(
         finally:
             await job_manager.shutdown()
             logger.info(
-                "Stopped SONORA Music Intelligence Engine",
+                "Stopped ORGEKWO Audio & Music Processing Engine",
                 extra={
                     "status": "stopped",
                     "queue_backend": job_manager.queue_backend_name,
@@ -89,12 +89,13 @@ def create_app(
             )
 
     app = FastAPI(
-        title="SONORA Music Intelligence Engine",
+        title="ORGEKWO Audio & Music Processing Engine",
         version=resolved_settings.service_version,
         description=(
-            "SONORA Music Intelligence Engine API service. "
+            "ORGEKWO Audio & Music Processing Engine API service. "
             "Handles authenticated audio ingestion, format/integrity validation, "
-            "non-destructive decoding, and durable asynchronous job orchestration."
+            "non-destructive decoding, pitch/musical analysis, MIDI/SoundFont rendering, "
+            "and durable asynchronous job orchestration."
         ),
         lifespan=lifespan,
     )

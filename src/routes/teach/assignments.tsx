@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { Info, Plus } from "lucide-react";
 import { useState } from "react";
 
@@ -8,7 +8,7 @@ import { DEMO_LECTURER_ASSIGNMENTS } from "@/content/workspaces";
 
 export const Route = createFileRoute("/teach/assignments")({
   head: () => ({
-    meta: [{ title: "Assignments · Lecturer Workspace — THEORYLAB" }],
+    meta: [{ title: "Assignments Â· Lecturer Workspace â€” ORGEKWO" }],
   }),
   component: LecturerAssignmentsPage,
 });
@@ -23,7 +23,7 @@ function LecturerAssignmentsPage() {
       <PageHeader
         eyebrow="Student Assignments"
         title="Assignments"
-        description="Set work on specific concepts — from interval identification to harmonic analysis — and collect it in one place."
+        description="Set work on specific concepts â€” from interval identification to harmonic analysis â€” and collect it in one place."
         action={
           <Button
             type="button"
@@ -57,9 +57,9 @@ function LecturerAssignmentsPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="font-medium tabular-nums text-crimson-deep">{a.classCode}</span>
-                <span aria-hidden>·</span>
+                <span aria-hidden>Â·</span>
                 <span>{a.focus}</span>
-                <span aria-hidden>·</span>
+                <span aria-hidden>Â·</span>
                 <span>{a.dueLabel}</span>
               </div>
               <h2 className="type-display-md mt-1.5 text-foreground">{a.title}</h2>

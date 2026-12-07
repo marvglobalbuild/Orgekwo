@@ -59,25 +59,34 @@ function isPublishableKeyValid(rawKey: string): { valid: boolean; reason?: strin
 const FALLBACK_SUPABASE_URL = "https://pyxtpaozggpcswdkehwb.supabase.co";
 const FALLBACK_SUPABASE_KEY = "sb_publishable_y-IP9sWx7NwOmi3-NKgPeg_-F_8yYun";
 
+function isVitestEnv(): boolean {
+  return Boolean(
+    (import.meta.env as Record<string, unknown>)["VITEST"] ||
+      (typeof process !== "undefined" && Boolean(process.env?.["VITEST"])),
+  );
+}
+
 function readDefaultEnv(): SupabaseEnvInput {
+  const metaEnv = import.meta.env as Record<string, string | undefined>;
+  const procEnv = typeof process !== "undefined" ? process.env : undefined;
   const envUrl =
-    import.meta.env.VITE_SUPABASE_URL ??
-    (typeof process !== "undefined"
-      ? (process.env?.VITE_SUPABASE_URL || process.env?.SUPABASE_URL)
-      : undefined);
+    metaEnv["VITE_SUPABASE_URL"] ??
+    (procEnv ? (procEnv["VITE_SUPABASE_URL"] || procEnv["SUPABASE_URL"]) : undefined);
   const envKey =
-    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
-    import.meta.env.VITE_SUPABASE_ANON_KEY ??
-    (typeof process !== "undefined"
-      ? (process.env?.VITE_SUPABASE_PUBLISHABLE_KEY ||
-         process.env?.VITE_SUPABASE_ANON_KEY ||
-         process.env?.SUPABASE_PUBLISHABLE_KEY ||
-         process.env?.SUPABASE_ANON_KEY)
+    metaEnv["VITE_SUPABASE_PUBLISHABLE_KEY"] ??
+    metaEnv["VITE_SUPABASE_ANON_KEY"] ??
+    (procEnv
+      ? (procEnv["VITE_SUPABASE_PUBLISHABLE_KEY"] ||
+         procEnv["VITE_SUPABASE_ANON_KEY"] ||
+         procEnv["SUPABASE_PUBLISHABLE_KEY"] ||
+         procEnv["SUPABASE_ANON_KEY"])
       : undefined);
 
+  const allowFallback = !isVitestEnv();
   return {
-    VITE_SUPABASE_URL: readTrimmed(envUrl) || FALLBACK_SUPABASE_URL,
-    VITE_SUPABASE_PUBLISHABLE_KEY: readTrimmed(envKey) || FALLBACK_SUPABASE_KEY,
+    VITE_SUPABASE_URL: readTrimmed(envUrl) || (allowFallback ? FALLBACK_SUPABASE_URL : ""),
+    VITE_SUPABASE_PUBLISHABLE_KEY:
+      readTrimmed(envKey) || (allowFallback ? FALLBACK_SUPABASE_KEY : ""),
   };
 }
 

@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
 import { useState } from "react";
 
@@ -9,7 +9,7 @@ import { useAcademyCatalog } from "@/lib/useAcademyCatalog";
 
 export const Route = createFileRoute("/learn/paths")({
   head: () => ({
-    meta: [{ title: "Learning Paths · Theory Academy — THEORYLAB" }],
+    meta: [{ title: "Learning Paths Â· Theory Academy â€” ORGEKWO" }],
   }),
   component: LearnerPathsPage,
 });
@@ -58,7 +58,7 @@ function LearnerPathsPage() {
       )}
 
       <PageHeader
-        eyebrow={`Theory Academy · ${catalog.paths.length} Learning Paths · ${catalog.lessons.length} Topics`}
+        eyebrow={`Theory Academy Â· ${catalog.paths.length} Learning Paths Â· ${catalog.lessons.length} Topics`}
         title="Learning paths"
         description="Structured progression from sound properties, clefs, and basic meter to major/minor scales, functional harmony, and musical passage reading."
         action={
@@ -81,7 +81,7 @@ function LearnerPathsPage() {
         onChange={setSelectedPath}
         options={[
           { id: "all", label: "All paths" },
-          ...catalog.paths.map((p) => ({ id: p.slug, label: `${p.numeral} · ${p.title}` })),
+          ...catalog.paths.map((p) => ({ id: p.slug, label: `${p.numeral} Â· ${p.title}` })),
         ]}
       />
 
@@ -113,8 +113,8 @@ function LearnerPathsPage() {
                     </div>
                   </div>
                   <span className="text-xs tabular-nums text-muted-foreground">
-                    {formatAcademyLevel(path.level)} · {doneCount} of {pathLessons.length} completed
-                    · {path.totalEstimatedMinutes} min
+                    {formatAcademyLevel(path.level)} Â· {doneCount} of {pathLessons.length} completed
+                    Â· {path.totalEstimatedMinutes} min
                   </span>
                 </div>
 
@@ -124,7 +124,7 @@ function LearnerPathsPage() {
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <h3 className="font-display text-lg text-foreground">{course.title}</h3>
                         <span className="text-xs tabular-nums text-muted-foreground">
-                          {course.estimatedMinutes} min · {course.lessonCount} lessons
+                          {course.estimatedMinutes} min Â· {course.lessonCount} lessons
                         </span>
                       </div>
 
@@ -162,9 +162,9 @@ function LearnerPathsPage() {
                                         <p className="mt-1 text-xs tabular-nums text-faint">
                                           {lesson.estimatedMinutes} min
                                           {isCompleted
-                                            ? " · Completed"
+                                            ? " Â· Completed"
                                             : isInProgress
-                                              ? " · In progress"
+                                              ? " Â· In progress"
                                               : ""}
                                         </p>
                                       </div>

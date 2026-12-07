@@ -223,7 +223,7 @@ describe("Role resolution & dashboard routing rules", () => {
     );
   });
 
-  it("maps every THEORYLAB role to its authorized dashboard route", () => {
+  it("maps every ORGEKWO role to its authorized dashboard route", () => {
     expect(getDashboardPathForRole("independent_learner")).toBe("/learn");
     expect(getDashboardPathForRole("student")).toBe("/learn");
     expect(getDashboardPathForRole("lecturer")).toBe("/teach");

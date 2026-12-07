@@ -342,7 +342,7 @@ export const DEMO_ADMIN_USERS: DemoAdminUserRow[] = [
   {
     id: "u-5",
     name: "Platform Steward",
-    email: "steward@theorylab.example.org",
+    email: "steward@orgekwo.example.org",
     role: "Administrator",
     stage: "System",
     accountStatus: "Protected role",

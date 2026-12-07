@@ -2,6 +2,8 @@ import { ArrowRight, Play } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import scoreImage from "@/assets/score-detail.jpg";
+import scoreImageWebp from "@/assets/score-detail.webp";
+import scoreImage640Webp from "@/assets/score-detail-640.webp";
 import { Reveal, RevealImage } from "@/components/motion/Reveal";
 import { SectionLink } from "@/components/layout/SectionLink";
 import { KeysGlyph } from "@/components/music/Illustrations";
@@ -328,6 +330,8 @@ export function Features() {
           <Reveal className="grid bg-paper md:grid-cols-2 lg:col-span-12">
             <RevealImage
               src={scoreImage}
+              webpSrcSet={`${scoreImage640Webp} 640w, ${scoreImageWebp} 1408w`}
+              sizes="(max-width: 768px) 100vw, 50vw"
               alt="A printed score with pencilled harmonic analysis beneath the staff"
               width={1408}
               height={858}
@@ -337,10 +341,10 @@ export function Features() {
             <div className="flex flex-col justify-between p-6 md:p-12">
               <div>
                 <span className="text-xs tabular-nums text-crimson-deep">01</span>
-                <h3 className="type-display-lg mt-4">Theory Academy</h3>
+                <h3 className="type-display-lg mt-4">Quiz, Exam &amp; Curriculum Studio</h3>
                 <p className="type-lede mt-4 max-w-md text-muted-foreground">
-                  Structured lessons that make complex concepts easier to understand — each one moving from
-                  explanation, to example, to practice.
+                  Structured lessons and diagnostic assessments that move systematically from explanation and sound
+                  demonstrations to graded mastery.
                 </p>
               </div>
               <SectionLink
@@ -390,14 +394,68 @@ export function Features() {
 
           <Feature
             index="06"
-            title="Ear Training"
-            body="Improve your ability to recognise and distinguish musical sounds."
+            title="Ear Training Studio"
+            body="Improve your ability to recognise and distinguish intervals, chords and melodic phrasing."
             className="lg:col-span-4"
             inverse
           >
             <EarTrainingDemo />
           </Feature>
         </div>
+
+        <Reveal className="mt-12 border border-border bg-paper p-6 md:p-10">
+          <div className="flex flex-col justify-between gap-4 border-b border-border pb-6 md:flex-row md:items-end">
+            <div>
+              <span className="eyebrow text-crimson-deep">ORGEKWO Roadmap</span>
+              <h3 className="type-display-md mt-2">Six Principal Studios in Development</h3>
+            </div>
+            <p className="max-w-md text-sm text-muted-foreground">
+              Joining the six live Music Labs in the learner workspace as core ORGEKWO studios roll out.
+            </p>
+          </div>
+          <dl className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              {
+                name: "Music Quiz and Examination Studio",
+                status: "Foundation active",
+                detail: "Structured quizzes, diagnostic drills and graded assessment attempts.",
+              },
+              {
+                name: "Instrument Practice Companion",
+                status: "Planned · Engine ready",
+                detail: "Recorded take review, waveform timing inspection and monophonic pitch feedback.",
+              },
+              {
+                name: "Composition Studio",
+                status: "Planned · Engine ready",
+                detail: "Score authoring with engraved staves, MIDI export and SoundFont audio rendering.",
+              },
+              {
+                name: "Music History Explorer",
+                status: "Planned",
+                detail: "Historical eras, composers, forms and annotated score listening guides.",
+              },
+              {
+                name: "Conducting Practice Studio",
+                status: "Planned",
+                detail: "Meter patterns, beat cueing and tempo control alongside score playback.",
+              },
+              {
+                name: "Academic Assignment Studio",
+                status: "Educator scaffold active",
+                detail: "Classwork distribution, student submissions and lecturer rubric feedback.",
+              },
+            ].map((item) => (
+              <div key={item.name} className="space-y-1.5 border-t border-border pt-4">
+                <dt className="font-display text-lg text-foreground">{item.name}</dt>
+                <dd className="text-[11px] font-medium uppercase tracking-[0.14em] text-primary">
+                  {item.status}
+                </dd>
+                <dd className="text-xs leading-relaxed text-muted-foreground">{item.detail}</dd>
+              </div>
+            ))}
+          </dl>
+        </Reveal>
       </div>
     </section>
   );

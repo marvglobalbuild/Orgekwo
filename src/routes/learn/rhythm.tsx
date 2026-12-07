@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import {
   Activity,
   Bell,
@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/learn/rhythm")({
   head: () => ({
-    meta: [{ title: "Rhythm Laboratory · Interactive Labs — THEORYLAB" }],
+    meta: [{ title: "Rhythm Laboratory Â· Interactive Labs â€” ORGEKWO" }],
   }),
   component: LearnerRhythmPage,
 });
@@ -69,20 +69,20 @@ function LearnerRhythmPage() {
   return (
     <div className="space-y-8 pb-12">
       <PreviewNotice
-        title="Interactive Music Labs · Module 5: Rhythm Laboratory"
+        title="Interactive Music Labs Â· Module 5: Rhythm Laboratory"
         message="Sample-accurate Web Audio clock scheduling, animated beat visualizers, interactive measure capacity validation, and tap performance evaluation are active."
       />
 
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <PageHeader
-          eyebrow="Interactive Music Labs · Module 5"
+          eyebrow="Interactive Music Labs Â· Module 5"
           title="Rhythm Laboratory"
           description="Master note and rest durations, simple and compound time signatures, metric accent hierarchies, syncopation, and practical rhythm performance."
         />
 
         <div className="flex items-center gap-2 rounded border border-border bg-paper px-3 py-1.5 text-xs text-muted-foreground shrink-0">
           <Sparkles className="size-3.5 text-crimson-deep" />
-          <span>Web Audio Clock · VexFlow Engraving · Real-Time Tap Tracking</span>
+          <span>Web Audio Clock Â· VexFlow Engraving Â· Real-Time Tap Tracking</span>
         </div>
       </div>
 

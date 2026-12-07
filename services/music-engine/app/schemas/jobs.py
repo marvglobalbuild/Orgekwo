@@ -16,7 +16,6 @@ class JobType(str, Enum):
     SOURCE_SEPARATION = "source_separation"
     PITCH_EXTRACTION = "pitch_extraction"
     MUSIC_TRANSCRIPTION = "music_transcription"
-    ACCOMPANIMENT_GENERATION = "accompaniment_generation"
     AUDIO_RENDERING = "audio_rendering"
 
 

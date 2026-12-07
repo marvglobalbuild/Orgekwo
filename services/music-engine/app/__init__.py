@@ -1,1 +1,1 @@
-"""SONORA Music Intelligence Engine FastAPI application package."""
+"""ORGEKWO Audio & Music Processing Engine FastAPI application package."""

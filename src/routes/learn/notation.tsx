@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import {
   BookOpen,
   Compass,
@@ -19,7 +19,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/learn/notation")({
   head: () => ({
-    meta: [{ title: "Music Notation Lab · Interactive Labs — THEORYLAB" }],
+    meta: [{ title: "Music Notation Lab Â· Interactive Labs â€” ORGEKWO" }],
   }),
   component: LearnerNotationPage,
 });
@@ -40,13 +40,13 @@ function LearnerNotationPage() {
   return (
     <div className="space-y-8 pb-12">
       <PreviewNotice
-        title="Interactive Music Labs · Module 1: Notation"
+        title="Interactive Music Labs Â· Module 1: Notation"
         message="Full interactive VexFlow staff engraving and Tone.js sound synthesis are active. All exercises, note placement, and pitch identification operate in real-time."
       />
 
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <PageHeader
-          eyebrow="Interactive Music Labs · Module 1"
+          eyebrow="Interactive Music Labs Â· Module 1"
           title="Music Notation Lab"
           description="Read, identify, construct, and master pitch notation across Treble and Bass staves with interactive engraving and audio feedback."
         />

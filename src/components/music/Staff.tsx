@@ -50,6 +50,8 @@ interface StaffProps {
   height?: number | undefined;
   className?: string | undefined;
   emptyMessage?: string | undefined;
+  /** Defer VexFlow chunk load until near the viewport (useful below the fold on public pages). */
+  deferUntilVisible?: boolean | undefined;
 }
 
 type VexModule = typeof import("vexflow/bravura");
@@ -113,11 +115,33 @@ export function Staff({
   height = 150,
   className,
   emptyMessage,
+  deferUntilVisible = false,
 }: StaffProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+  const [isActivated, setIsActivated] = useState(!deferUntilVisible);
   const [boxes, setBoxes] = useState<HitBox[]>([]);
   const revealed = useRef(false);
+
+  useEffect(() => {
+    if (isActivated) return;
+    const host = hostRef.current;
+    if (!host || typeof IntersectionObserver === "undefined") {
+      setIsActivated(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setIsActivated(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "350px 0px" },
+    );
+    io.observe(host);
+    return () => io.disconnect();
+  }, [isActivated]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -140,7 +164,7 @@ export function Staff({
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host || width === 0) return;
+    if (!host || width === 0 || !isActivated) return;
     let cancelled = false;
 
     loadVex().then((VF) => {

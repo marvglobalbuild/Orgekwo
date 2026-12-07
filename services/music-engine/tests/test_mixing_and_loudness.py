@@ -14,7 +14,7 @@ from app.processing.mastering import (
     MasteringConfig,
     measure_loudness,
 )
-from app.processing.mixing import MixAndExportConfig, SonoraAudioMixerAndMaster
+from app.processing.mixing import MixAndExportConfig, OrgekwoAudioMixerAndMaster
 from app.schemas.audio import AudioFormat
 
 
@@ -62,7 +62,7 @@ def test_non_destructive_vocal_accompaniment_mix_preserves_original_and_alignmen
     )
     original_vocal_bytes = vocal_path.read_bytes()
 
-    mixer = SonoraAudioMixerAndMaster(test_settings)
+    mixer = OrgekwoAudioMixerAndMaster(test_settings)
     cfg = MixAndExportConfig(
         output_formats=[AudioFormat.WAV],
         sample_rate_hz=44100,
@@ -126,7 +126,7 @@ def test_mixing_handles_shorter_accompaniment_stem_levels_and_silence(
     piano_stem = _write_tone_wav(tmp_path / "piano.wav", freq_hz=330.0, duration_sec=1.2, amplitude=0.25, channels=2)
     bass_stem = _write_tone_wav(tmp_path / "bass.wav", freq_hz=110.0, duration_sec=1.2, amplitude=0.25, channels=2)
 
-    mixer = SonoraAudioMixerAndMaster(test_settings)
+    mixer = OrgekwoAudioMixerAndMaster(test_settings)
     res = asyncio.run(
         mixer.mix_vocal_and_accompaniment(
             vocal_path=vocal_path,
@@ -302,7 +302,7 @@ def test_true_peak_method_label_is_honest_estimate_and_mute_solo_stems_are_silen
         mags = np.abs(np.fft.rfft(mono))
         return float(np.max(mags[(freqs >= low_hz) & (freqs <= high_hz)]))
 
-    mixer = SonoraAudioMixerAndMaster(test_settings)
+    mixer = OrgekwoAudioMixerAndMaster(test_settings)
 
     # 1) Mute piano: piano must be omitted (zero energy, TrackMixSummary.muted=True), strings & bass audible
     muted_res = asyncio.run(

@@ -1,7 +1,7 @@
 [project]
-name = "sonora-music-engine"
+name = "orgekwo-music-engine"
 version = "0.1.0"
-description = "SONORA Phase 3 Music Intelligence Engine — shared audio ingestion, validation, job orchestration, and processing interface service."
+description = "ORGEKWO Audio & Music Processing Engine — shared audio ingestion, validation, pitch/musical analysis, MIDI/SoundFont rendering, and durable asynchronous job service."
 requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115.0,<1.0.0",

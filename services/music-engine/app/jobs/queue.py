@@ -19,13 +19,13 @@ PROCESS_MUSIC_JOB_FUNCTION = "process_music_job"
 
 
 def arq_job_key(job_id: str) -> str:
-    """Deterministic ARQ job ID preventing duplicate queue entries for the same SONORA job."""
-    return f"sonora-job:{job_id}"
+    """Deterministic ARQ job ID preventing duplicate queue entries for the same ORGEKWO job."""
+    return f"orgekwo-job:{job_id}"
 
 
 def cancel_signal_key(job_id: str) -> str:
     """Redis/Valkey key signaling cooperative cancellation to any running worker."""
-    return f"sonora:music-engine:cancel:{job_id}"
+    return f"orgekwo:music-engine:cancel:{job_id}"
 
 
 def build_redis_settings(settings: Settings) -> RedisSettings:

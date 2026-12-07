@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, CheckCircle2, Headphones, Music, Piano, Play } from "lucide-react";
 
 import { Staff } from "@/components/music/Staff";
@@ -18,7 +18,7 @@ import { useAcademyCatalog } from "@/lib/useAcademyCatalog";
 
 export const Route = createFileRoute("/learn/")({
   head: () => ({
-    meta: [{ title: "Theory Academy Dashboard · Learner Studio — THEORYLAB" }],
+    meta: [{ title: "Theory Academy Dashboard Â· Learner Studio â€” ORGEKWO" }],
   }),
   component: LearnerDashboardPage,
 });
@@ -31,7 +31,7 @@ function LearnerDashboardPage() {
   const displayName = session?.displayName ?? "Learner";
   const isStudent = session?.role === "student";
   const dashboardEyebrow = session
-    ? `${isStudent ? "Student Theory Academy" : "Theory Academy"} · ${getRoleDisplayName(session.role)}`
+    ? `${isStudent ? "Student Theory Academy" : "Theory Academy"} Â· ${getRoleDisplayName(session.role)}`
     : "Theory Academy";
 
   if (isLoading) {
@@ -103,16 +103,97 @@ function LearnerDashboardPage() {
         title={`Welcome back, ${displayName}.`}
         description="Progress systematically from sound fundamentals and clefs through scales, harmony, and musical passage reading."
         action={
-          resumeLesson ? (
-            <Button asChild>
-              <Link to="/learn/lessons/$lessonSlug" params={{ lessonSlug: resumeLesson.slug }}>
-                {resumeProgress ? "Continue previous lesson" : "Start first lesson"}
-                <ArrowRight />
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="outline">
+              <Link to="/learn/assessments">
+                Quiz &amp; Exam Studio
               </Link>
             </Button>
-          ) : undefined
+            {resumeLesson && (
+              <Button asChild>
+                <Link to="/learn/lessons/$lessonSlug" params={{ lessonSlug: resumeLesson.slug }}>
+                  {resumeProgress ? "Continue previous lesson" : "Start first lesson"}
+                  <ArrowRight />
+                </Link>
+              </Button>
+            )}
+          </div>
         }
       />
+
+      {/* Principal Studios Roadmap & Active Access */}
+      <SectionBlock
+        title="ORGEKWO Principal Studios"
+        subtitle="Six core learning and practice studios alongside the six interactive Music Labs in the sidebar."
+      >
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            {
+              title: "Music Quiz and Examination Studio",
+              status: "Active foundation",
+              detail: "Diagnostic quizzes, timed theory drills, and assessment records.",
+              to: "/learn/assessments",
+              cta: "Open Assessments",
+            },
+            {
+              title: "Instrument Practice Companion",
+              status: "Planned (Shared audio & pitch engine ready)",
+              detail: "Microphone capture, waveform review, metronome sync, and monophonic pitch feedback.",
+              to: null,
+              cta: null,
+            },
+            {
+              title: "Composition Studio",
+              status: "Planned (VexFlow, MIDI & SoundFont ready)",
+              detail: "Multi-staff notation authoring, MIDI serialization, and SoundFont audio rendering.",
+              to: null,
+              cta: null,
+            },
+            {
+              title: "Music History Explorer",
+              status: "Planned",
+              detail: "Chronological eras, composer works, stylistic guides, and annotated score listening.",
+              to: null,
+              cta: null,
+            },
+            {
+              title: "Conducting Practice Studio",
+              status: "Planned",
+              detail: "Conductor beat patterns, tempo cueing, and rhythmic ensemble alignment drills.",
+              to: null,
+              cta: null,
+            },
+            {
+              title: "Academic Assignment Studio",
+              status: "Educator scaffold active",
+              detail: "Coursework assignments, student submissions, and lecturer rubric feedback.",
+              to: null,
+              cta: null,
+            },
+          ].map((studio) => (
+            <div
+              key={studio.title}
+              className="flex flex-col justify-between rounded-[2px] border border-border bg-paper p-5"
+            >
+              <div>
+                <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-primary">
+                  {studio.status}
+                </p>
+                <h3 className="mt-2 font-display text-lg text-foreground">{studio.title}</h3>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{studio.detail}</p>
+              </div>
+              {studio.to && studio.cta && (
+                <Link
+                  to={studio.to}
+                  className="mt-4 inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline"
+                >
+                  {studio.cta} <ArrowRight className="size-3.5" aria-hidden />
+                </Link>
+              )}
+            </div>
+          ))}
+        </div>
+      </SectionBlock>
 
       {/* Academy progress metrics */}
       <SectionBlock
@@ -166,10 +247,10 @@ function LearnerDashboardPage() {
             <div className="rounded-[2px] border border-border bg-paper p-6">
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
                 <span>
-                  Path {resumeLesson.pathNumeral} · {resumeLesson.courseTitle}
+                  Path {resumeLesson.pathNumeral} Â· {resumeLesson.courseTitle}
                 </span>
                 <span className="tabular-nums">
-                  {formatAcademyLevel(resumeLesson.level)} · {resumeLesson.estimatedMinutes} min
+                  {formatAcademyLevel(resumeLesson.level)} Â· {resumeLesson.estimatedMinutes} min
                 </span>
               </div>
               <h3 className="type-display-md mt-2 text-foreground">{resumeLesson.title}</h3>
@@ -323,7 +404,7 @@ function LearnerDashboardPage() {
                   </div>
                   <h3 className="mt-4 font-display text-xl text-foreground">{path.title}</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {formatAcademyLevel(path.level)} · {path.totalEstimatedMinutes} min
+                    {formatAcademyLevel(path.level)} Â· {path.totalEstimatedMinutes} min
                   </p>
                   <p className="mt-2.5 text-xs leading-relaxed text-muted-foreground">
                     {path.summary}
@@ -382,10 +463,10 @@ function LearnerDashboardPage() {
                 <div>
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
                     <span className="uppercase tracking-[0.14em] text-crimson-deep">
-                      Path {course.learningPathNumeral} · {formatAcademyLevel(course.level)}
+                      Path {course.learningPathNumeral} Â· {formatAcademyLevel(course.level)}
                     </span>
                     <span className="tabular-nums">
-                      {course.estimatedMinutes} min · {course.lessonCount} topics
+                      {course.estimatedMinutes} min Â· {course.lessonCount} topics
                     </span>
                   </div>
                   <h3 className="mt-2 font-display text-xl text-foreground">{course.title}</h3>

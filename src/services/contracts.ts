@@ -313,7 +313,6 @@ export type MusicJobType =
   | "source_separation"
   | "pitch_extraction"
   | "music_transcription"
-  | "accompaniment_generation"
   | "audio_rendering";
 
 export type MusicJobStatus = "queued" | "processing" | "completed" | "failed" | "cancelled";
@@ -487,11 +486,7 @@ export interface CancelMusicJobResponse {
 
 export type InstrumentFamily = "piano" | "strings" | "bass" | "brass" | "woodwinds" | "drums";
 
-export type ArrangementStyle = "ballad" | "pop" | "gospel" | "classical" | "cinematic";
-
 export type ExportFormat = "wav" | "flac" | "mp3";
-
-export type VocalBalanceMode = "auto_adaptive" | "manual";
 
 export interface InstrumentSpec {
   instrument_id: string;
@@ -642,50 +637,6 @@ export interface AudioAnalysisResult {
   vocal_pitch?: PitchExtractionResult | null;
 }
 
-export interface ArrangementConfig {
-  style: ArrangementStyle;
-  selected_instruments: string[];
-  energy: number;
-  density: number;
-  key_override: string | null;
-  tempo_override_bpm: number | null;
-  transpose_semitones: number;
-  intro_bars: number;
-  outro_bars: number;
-  instrument_volumes: Record<string, number>;
-  enabled_tracks?: Record<string, boolean>;
-  render_individual_stems: boolean;
-}
-
-export interface ExportMetadata {
-  title?: string | null;
-  artist?: string | null;
-  album?: string | null;
-  comment?: string | null;
-}
-
-export interface MixAndExportConfig {
-  output_formats: ExportFormat[];
-  sample_rate_hz: number;
-  wav_bit_depth: 16 | 24;
-  mp3_bitrate_kbps: number;
-  target_lufs: number;
-  true_peak_ceiling_dbtp: number;
-  max_limiting_db: number;
-  vocal_gain_db: number;
-  accompaniment_gain_db: number;
-  vocal_balance_mode: VocalBalanceMode;
-  stem_gains_db: Record<string, number>;
-  stem_pans: Record<string, number>;
-  muted_stems: string[];
-  solo_stems: string[];
-  vocal_pan: number;
-  accompaniment_pan: number;
-  preserve_outro: boolean;
-  include_original_vocal_copy: boolean;
-  metadata?: ExportMetadata | null;
-}
-
 export interface LoudnessMeasurement {
   integrated_lufs: number | null;
   sample_peak_linear: number;
@@ -747,130 +698,7 @@ export interface StemRenderSummary {
   size_bytes: number;
 }
 
-export interface TrackMixSummary {
-  track_id: string;
-  is_original_vocal: boolean;
-  source_sample_rate_hz: number;
-  source_channels: number;
-  resampled: boolean;
-  duration_ms: number;
-  offset_ms: number;
-  applied_gain_db: number;
-  pan: number;
-  muted: boolean;
-  input_lufs: number | null;
-}
-
-export interface MixingSummary {
-  sample_rate_hz: number;
-  channels: number;
-  mix_duration_ms: number;
-  vocal_duration_ms: number;
-  accompaniment_duration_ms: number;
-  intro_offset_ms: number;
-  vocal_balance_mode: VocalBalanceMode;
-  adaptive_accompaniment_trim_db: number;
-  effective_vocal_gain_db: number;
-  effective_accompaniment_gain_db: number;
-  used_individual_stems: boolean;
-  pre_master_sample_peak_dbfs: number | null;
-  pre_master_true_peak_dbtp: number | null;
-  pre_master_clipping_risk: boolean;
-  original_vocal_preserved: boolean;
-  vocal_timing_and_pitch_unmodified: boolean;
-  original_vocal_copy_object_path: string | null;
-  tracks_mixed: TrackMixSummary[];
-  warnings: string[];
-}
-
-export interface AccompanimentJobResult {
-  arrangement: {
-    style: ArrangementStyle;
-    key: string;
-    key_root: string;
-    scale: string;
-    tempo_bpm: number;
-    time_signature: string;
-    beats_per_bar: number;
-    total_bars: number;
-    intro_bars: number;
-    outro_bars: number;
-    duration_ms: number;
-    transpose_semitones: number;
-    harmony_source: string;
-    chords: Array<{
-      bar_index: number;
-      start_ms: number;
-      end_ms: number;
-      symbol: string;
-      roman_numeral: string;
-      root_pc: number;
-      quality: string;
-    }>;
-    tracks: Array<{
-      instrument_id: string;
-      track_name: string;
-      gm_program: number;
-      channel: number;
-      is_percussion: boolean;
-      volume: number;
-      pan: number;
-      note_count: number;
-    }>;
-    warnings: string[];
-  };
-  midi: {
-    filename: string;
-    object_path: string;
-    track_count: number;
-    instrument_tracks: number;
-    note_count: number;
-    duration_ms: number;
-    tempo_bpm: number;
-    time_signature: string;
-    key_signature: string;
-    ticks_per_beat: number;
-  };
-  synthesis: {
-    engine: string;
-    soundfont_name: string | null;
-    sample_rate_hz: number;
-    channels: number;
-    duration_ms: number;
-    peak_amplitude: number | null;
-    rms_amplitude: number | null;
-    size_bytes: number;
-    object_path: string;
-    individual_stems: StemRenderSummary[];
-  };
-  musical_analysis: {
-    tempo_bpm: number | null;
-    tempo_confidence: number;
-    tempo_stability: string;
-    time_signature: string | null;
-    estimated_key: string | null;
-    key_confidence: number;
-    reliability: string;
-    reliability_score: number;
-    chord_count: number;
-    warnings: string[];
-  };
-  vocal_pitch: {
-    mode: string;
-    voiced_ratio: number;
-    mean_confidence: number;
-    note_event_count: number;
-    pitch_range_midi: [number, number] | null;
-    warnings: string[];
-  };
-  original_vocal_preserved: boolean;
-  mixing_status: string;
-  mixing?: MixingSummary;
-  mastering?: MasteringReport;
-  exports?: ExportArtifactSummary[];
-}
-
-export type MusicIntelligenceResult<T> =
+export type AudioEngineResult<T> =
   | { status: "ok"; data: T }
   | {
       status: "error";
@@ -886,29 +714,29 @@ export interface AudioUploadOptions {
   onProgress?: (percent: number) => void;
 }
 
-export interface MusicIntelligenceService {
+export interface AudioEngineService {
   isConfigured(): boolean;
-  getHealth(): Promise<MusicIntelligenceResult<MusicEngineHealth>>;
-  getCapabilities(): Promise<MusicIntelligenceResult<MusicEngineCapabilities>>;
-  getInstruments(): Promise<MusicIntelligenceResult<InstrumentDiagnostics>>;
+  getHealth(): Promise<AudioEngineResult<MusicEngineHealth>>;
+  getCapabilities(): Promise<AudioEngineResult<MusicEngineCapabilities>>;
+  getInstruments(): Promise<AudioEngineResult<InstrumentDiagnostics>>;
   uploadAudio(
     file: File,
     options?: AudioUploadOptions,
-  ): Promise<MusicIntelligenceResult<AudioUploadResponse>>;
-  createJob(request: CreateMusicJobRequest): Promise<MusicIntelligenceResult<MusicProcessingJob>>;
-  listJobs(limit?: number): Promise<MusicIntelligenceResult<MusicProcessingJob[]>>;
-  getJob(jobId: string): Promise<MusicIntelligenceResult<MusicProcessingJob>>;
+  ): Promise<AudioEngineResult<AudioUploadResponse>>;
+  createJob(request: CreateMusicJobRequest): Promise<AudioEngineResult<MusicProcessingJob>>;
+  listJobs(limit?: number): Promise<AudioEngineResult<MusicProcessingJob[]>>;
+  getJob(jobId: string): Promise<AudioEngineResult<MusicProcessingJob>>;
   cancelJob(
     jobId: string,
     reason?: string,
-  ): Promise<MusicIntelligenceResult<CancelMusicJobResponse>>;
+  ): Promise<AudioEngineResult<CancelMusicJobResponse>>;
   getArtifactSignedUrl(
     jobId: string,
     objectPath: string,
     expiresInSeconds?: number,
-  ): Promise<MusicIntelligenceResult<ArtifactSignedUrlResponse>>;
+  ): Promise<AudioEngineResult<ArtifactSignedUrlResponse>>;
   downloadArtifactBlob(
     jobId: string,
     objectPath: string,
-  ): Promise<MusicIntelligenceResult<DownloadedArtifactPayload>>;
+  ): Promise<AudioEngineResult<DownloadedArtifactPayload>>;
 }

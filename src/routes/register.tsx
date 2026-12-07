@@ -16,12 +16,12 @@ export const Route = createFileRoute("/register")({
   },
   head: () => ({
     meta: [
-      { title: "Create account — THEORYLAB" },
+      { title: "Create account — ORGEKWO" },
       {
         name: "description",
-        content: "Create a THEORYLAB student or lecturer account.",
+        content: "Create an ORGEKWO student or lecturer account.",
       },
-      { property: "og:title", content: "Create account — THEORYLAB" },
+      { property: "og:title", content: "Create account — ORGEKWO" },
       { property: "og:type", content: "website" },
       { name: "robots", content: "noindex" },
     ],
@@ -140,7 +140,7 @@ function RegisterPage() {
     <AuthShell
       eyebrow="Account registration"
       title="Begin structured music study."
-      intro="Create your THEORYLAB account as a student or lecturer to get started with interactive classical theory study."
+      intro="Create your ORGEKWO account as a student or lecturer to get started with interactive music theory study."
       asideNote="Student accounts begin with learner workspace access automatically and gain enrolled student status when joining a class. Lecturer requests are recorded during registration and require administrator verification before educator privileges unlock."
     >
       {registeredInfo ? (
@@ -340,7 +340,7 @@ function RegisterPage() {
                 size="sm"
                 onClick={() => {
                   enterPresentationDemo();
-                  void navigate({ to: "/learn/accompaniment", replace: true });
+                  void navigate({ to: "/learn", replace: true });
                 }}
                 className="shrink-0 border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground text-xs"
               >

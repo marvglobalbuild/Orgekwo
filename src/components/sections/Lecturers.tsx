@@ -3,6 +3,8 @@ import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 
 import lecturerImage from "@/assets/lecturer-room.jpg";
+import lecturerImageWebp from "@/assets/lecturer-room.webp";
+import lecturerImage640Webp from "@/assets/lecturer-room-640.webp";
 import { Button } from "@/components/ui/button";
 import { EASE, Reveal, RevealImage } from "@/components/motion/Reveal";
 import { SECTION_IDS } from "@/content/site";
@@ -37,6 +39,8 @@ export function Lecturers() {
         <div className="lg:col-span-5">
           <RevealImage
             src={lecturerImage}
+            webpSrcSet={`${lecturerImage640Webp} 640w, ${lecturerImageWebp} 1200w`}
+            sizes="(max-width: 1024px) 100vw, 42vw"
             alt="A music seminar room with a grand piano and a chalkboard of written harmony"
             width={1200}
             height={1408}

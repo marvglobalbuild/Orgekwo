@@ -34,7 +34,7 @@ export function resolvePrimaryRole(roles: readonly UserRole[]): UserRole {
 }
 
 /**
- * Maps each authorized role to its corresponding THEORYLAB application dashboard:
+ * Maps each authorized role to its corresponding ORGEKWO application dashboard:
  * - administrator       -> /admin (Administrator dashboard)
  * - lecturer            -> /teach (Lecturer workspace)
  * - student             -> /learn (Student dashboard)

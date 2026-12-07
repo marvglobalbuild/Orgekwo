@@ -2,12 +2,15 @@ import { Mic, Pause, Play, Square, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { formatSecondsClock } from "./studio-types";
+import { formatSecondsClock } from "@/lib/audio/recording-helpers";
 
-export interface VocalRecorderProps {
+export interface AudioRecorderProps {
   disabled?: boolean;
   maxDurationSeconds: number;
   onRecordingComplete: (file: File) => void;
+  title?: string;
+  buttonLabel?: string;
+  filePrefix?: string;
 }
 
 const RECORDER_MIME_CANDIDATES = [
@@ -44,11 +47,17 @@ function resolveExtensionFromMime(mimeType: string): string {
   return "webm";
 }
 
-export function VocalRecorder({
+/**
+ * Reusable browser microphone capture component with pause/resume and MIME negotiation.
+ */
+export function AudioRecorder({
   disabled = false,
   maxDurationSeconds,
   onRecordingComplete,
-}: VocalRecorderProps) {
+  title = "Record audio in browser",
+  buttonLabel = "Record take",
+  filePrefix = "practice-take",
+}: AudioRecorderProps) {
   const [supported, setSupported] = useState(false);
   const [recording, setRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
@@ -201,7 +210,7 @@ export function VocalRecorder({
           return;
         }
         const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-        const file = new File([blob], `vocal-take-${stamp}.${ext}`, { type: baseMime });
+        const file = new File([blob], `${filePrefix}-${stamp}.${ext}`, { type: baseMime });
         onRecordingComplete(file);
       };
 
@@ -232,7 +241,7 @@ export function VocalRecorder({
         (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")
       ) {
         setErrorMessage(
-          "Microphone permission was denied. Allow microphone access or upload an audio/video/MIDI file instead.",
+          "Microphone permission was denied. Allow microphone access or upload an audio or MIDI file instead.",
         );
       } else if (err instanceof DOMException && err.name === "NotFoundError") {
         setErrorMessage("No microphone input device was found on this device.");
@@ -245,8 +254,8 @@ export function VocalRecorder({
   if (!supported) {
     return (
       <div className="rounded-[2px] border border-border bg-background px-4 py-3 text-xs text-muted-foreground">
-        Direct browser vocal recording is unavailable in this browser environment. Upload an audio,
-        video, or MIDI recording above instead.
+        Direct browser audio recording is unavailable in this browser environment. Upload an audio or
+        MIDI file instead.
       </div>
     );
   }
@@ -255,9 +264,9 @@ export function VocalRecorder({
     <div className="rounded-[2px] border border-border bg-background p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-foreground">Record vocal in browser</p>
+          <p className="text-xs font-medium text-foreground">{title}</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Captures raw vocal audio with dynamic browser format negotiation (up to{" "}
+            Captures uncompressed microphone audio with browser format negotiation (up to{" "}
             {Math.floor(maxDurationSeconds / 60)} min).
           </p>
         </div>
@@ -320,7 +329,7 @@ export function VocalRecorder({
               disabled={disabled}
               onClick={() => void startRecording()}
             >
-              <Mic className="size-3.5" aria-hidden /> Record vocal
+              <Mic className="size-3.5" aria-hidden /> {buttonLabel}
             </Button>
           )}
         </div>

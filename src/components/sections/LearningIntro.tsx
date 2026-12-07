@@ -39,7 +39,7 @@ export function LearningIntro() {
           />
           <Reveal delay={0.2}>
             <p className="type-lede measure mt-8 text-muted-foreground">
-              Music theory becomes easier when you can see it, hear it and practise it. THEORYLAB brings the three
+              Music theory becomes easier when you can see it, hear it and practise it. ORGEKWO brings the three
               together in every lesson.
             </p>
           </Reveal>

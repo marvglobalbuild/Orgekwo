@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** THEORYLAB mark: three staff lines with a single burgundy notehead. */
+/** ORGEKWO mark: three staff lines with a single sapphire notehead. */
 export function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" aria-hidden className={cn("size-6", className)}>
@@ -19,8 +19,13 @@ export function Wordmark({ className, inverse = false }: { className?: string; i
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
       <Mark />
-      <span className="font-display text-[1.15rem] font-semibold tracking-[0.3em]">
-        THEORY<span className={inverse ? "text-primary-soft" : "text-primary"}>LAB</span>
+      <span
+        className={cn(
+          "font-display text-[1.15rem] font-semibold tracking-[0.28em]",
+          inverse ? "text-ink-foreground" : "text-foreground",
+        )}
+      >
+        ORGEKWO
       </span>
     </span>
   );

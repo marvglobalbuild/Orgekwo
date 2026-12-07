@@ -30,10 +30,12 @@ async def test_supabase_auth_verifier_remote_introspection_and_suspended_profile
         return httpx.Response(404)
 
     settings = Settings(
+        _env_file=None,
         music_engine_env="test",
         supabase_url="https://example-project.supabase.co",
         supabase_publishable_key="sb_publishable_example",
         supabase_service_role_key="sb_secret_server_only",
+        supabase_jwt_secret="",
     )
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as http_client:
         verifier = SupabaseAuthVerifier(settings, http_client=http_client)

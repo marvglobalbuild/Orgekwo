@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 
@@ -15,7 +15,7 @@ import { useAcademyCatalog } from "@/lib/useAcademyCatalog";
 
 export const Route = createFileRoute("/learn/progress")({
   head: () => ({
-    meta: [{ title: "Progress · Theory Academy — THEORYLAB" }],
+    meta: [{ title: "Progress Â· Theory Academy â€” ORGEKWO" }],
   }),
   component: LearnerProgressPage,
 });
@@ -141,7 +141,7 @@ function LearnerProgressPage() {
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="font-display text-lg text-foreground">
-                    {path.numeral} · {path.title}
+                    {path.numeral} Â· {path.title}
                   </p>
                   <span className="text-xs tabular-nums text-muted-foreground">
                     {done}/{pathLessons.length}
@@ -210,7 +210,7 @@ function LearnerProgressPage() {
                         </Link>
                       </td>
                       <td className="px-5 py-3.5 text-muted-foreground">
-                        {lesson.pathNumeral} · {lesson.pathTitle}
+                        {lesson.pathNumeral} Â· {lesson.pathTitle}
                       </td>
                       <td className="px-5 py-3.5 text-crimson-deep">{statusLabel}</td>
                       <td className="px-5 py-3.5 text-right tabular-nums text-muted-foreground">

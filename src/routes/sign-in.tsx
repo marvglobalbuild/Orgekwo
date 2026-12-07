@@ -21,10 +21,10 @@ export const Route = createFileRoute("/sign-in")({
   },
   head: () => ({
     meta: [
-      { title: "Sign in — THEORYLAB" },
-      { name: "description", content: "Sign in to your THEORYLAB learner or educator account." },
-      { property: "og:title", content: "Sign in — THEORYLAB" },
-      { property: "og:description", content: "THEORYLAB account sign-in." },
+      { title: "Sign in — ORGEKWO" },
+      { name: "description", content: "Sign in to your ORGEKWO learner or educator account." },
+      { property: "og:title", content: "Sign in — ORGEKWO" },
+      { property: "og:description", content: "ORGEKWO account sign-in." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "robots", content: "noindex" },
@@ -116,7 +116,7 @@ function SignInPage() {
       <AuthShell
         eyebrow="Account session"
         title="Welcome back to your studio."
-        intro="Your session is active. Continuing to your THEORYLAB workspace."
+        intro="Your session is active. Continuing to your ORGEKWO workspace."
       >
         <div className="flex items-center gap-3 text-sm text-foreground">
           <Loader2 className="size-4 animate-spin text-primary" aria-hidden />
@@ -251,7 +251,7 @@ function SignInPage() {
             size="sm"
             onClick={() => {
               enterPresentationDemo();
-              const dest = safeRedirect || "/learn/accompaniment";
+              const dest = safeRedirect || "/learn";
               void navigate({ to: dest, replace: true });
             }}
             className="shrink-0 border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground text-xs"
@@ -263,7 +263,7 @@ function SignInPage() {
 
       <div className="mt-8 space-y-3 border-t border-border pt-6 text-sm text-muted-foreground">
         <p>
-          New to THEORYLAB?{" "}
+          New to ORGEKWO?{" "}
           <Link to="/register" className="link-draw font-medium text-primary">
             Create an independent learner account
           </Link>

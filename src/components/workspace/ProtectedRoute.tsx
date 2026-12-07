@@ -98,7 +98,7 @@ export function ProtectedRoute({
               <div>
                 <h1 className="type-display-md text-foreground">Account access is suspended</h1>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                  Your THEORYLAB account ({session.email}) currently has status{" "}
+                  Your ORGEKWO account ({session.email}) currently has status{" "}
                   <span className="font-medium text-foreground">{session.accountStatus}</span> and
                   cannot open workspaces.
                 </p>

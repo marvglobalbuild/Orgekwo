@@ -61,7 +61,7 @@ class InstrumentDiagnostics(BaseModel):
     instruments: list[InstrumentSpec]
 
 
-# Canonical General MIDI Instrument Catalog covering all 6 SONORA Run 2 families
+# Canonical General MIDI Instrument Catalog covering all 6 ORGEKWO instrument families
 _CANONICAL_INSTRUMENTS: dict[str, InstrumentSpec] = {
     "piano": InstrumentSpec(
         instrument_id="piano",
@@ -246,7 +246,7 @@ class InstrumentResourceManager:
         spec = _CANONICAL_INSTRUMENTS.get(canonical)
         if spec is None:
             raise InstrumentResourceError(
-                f"Instrument '{instrument_id}' is not supported by the SONORA synthesis layer.",
+                f"Instrument '{instrument_id}' is not supported by the ORGEKWO synthesis layer.",
                 code="UNKNOWN_INSTRUMENT",
                 status_code=422,
                 details={
@@ -322,6 +322,7 @@ class InstrumentResourceManager:
 
             # Standard read-only system locations (searched only if explicit path was not set)
             for sys_dir in (
+                Path("/opt/orgekwo/soundfonts"),
                 Path("/opt/sonora/soundfonts"),
                 Path("/usr/share/sounds/sf3"),
                 Path("/usr/share/sounds/sf2"),

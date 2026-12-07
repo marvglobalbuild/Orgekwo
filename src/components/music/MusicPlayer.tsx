@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Pause, Play } from "lucide-react";
 
 import { EASE } from "@/components/motion/Reveal";
+import { prefetchAudioEngine } from "@/lib/music/audio";
 import { PIECE, toggleBackgroundMusic } from "@/lib/music/backgroundMusic";
 import { useMusic } from "@/lib/music/useMusic";
 import { cn } from "@/lib/utils";
@@ -29,15 +30,17 @@ export function MusicPlayer() {
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.8, ease: EASE, delay: 1.6 }}
+      transition={{ duration: 0.45, ease: EASE, delay: 0.15 }}
       className="fixed right-3 bottom-3 z-40 max-w-[calc(100vw-1.5rem)] md:right-6 md:bottom-6"
     >
       <div className="relative flex max-w-full items-center gap-3 overflow-hidden rounded-full border border-ink-border bg-ink-deep/95 py-1.5 pr-4 pl-1.5 text-ink-foreground shadow-[var(--shadow-lift)] backdrop-blur">
         <button
           type="button"
           onClick={toggleBackgroundMusic}
+          onPointerEnter={prefetchAudioEngine}
+          onFocus={prefetchAudioEngine}
           aria-pressed={music.playing}
           aria-label={music.playing ? `Pause ${PIECE.composer}, ${PIECE.title}` : `Play ${PIECE.composer}, ${PIECE.title}`}
           className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors hover:bg-primary-hover"

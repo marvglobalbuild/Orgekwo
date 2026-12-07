@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import {
   Compass,
   FileMusic,
@@ -24,7 +24,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/learn/scales-intervals")({
   head: () => ({
-    meta: [{ title: "Scales and Intervals Studio · Interactive Labs — THEORYLAB" }],
+    meta: [{ title: "Scales and Intervals Studio Â· Interactive Labs â€” ORGEKWO" }],
   }),
   component: LearnerScalesIntervalsPage,
 });
@@ -56,20 +56,20 @@ function LearnerScalesIntervalsPage() {
   return (
     <div className="space-y-8 pb-12">
       <PreviewNotice
-        title="Interactive Music Labs · Module 3: Scales and Intervals Studio"
+        title="Interactive Music Labs Â· Module 3: Scales and Intervals Studio"
         message="Diatonic scales, modal systems, simple and compound intervals, interactive step-by-step construction, and aural ear drills are active."
       />
 
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <PageHeader
-          eyebrow="Interactive Music Labs · Module 3"
+          eyebrow="Interactive Music Labs Â· Module 3"
           title="Scales and Intervals Studio"
           description="Master the building blocks of musical pitch: explore 16 diatonic and modal scales, analyze 17 simple and compound intervals, build scales interactively, and train your ear."
         />
 
         <div className="flex items-center gap-2 rounded border border-border bg-paper px-3 py-1.5 text-xs text-muted-foreground shrink-0">
           <Sparkles className="size-3.5 text-crimson-deep" />
-          <span>Interactive Audio · Virtual Piano Visualizer · Academic Enharmonic Engine</span>
+          <span>Interactive Audio Â· Virtual Piano Visualizer Â· Academic Enharmonic Engine</span>
         </div>
       </div>
 

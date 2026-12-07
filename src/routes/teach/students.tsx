@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { FilterTabs, PageHeader, PreviewNotice } from "@/components/workspace/WorkspacePrimitives";
@@ -6,7 +6,7 @@ import { DEMO_LECTURER_STUDENTS } from "@/content/workspaces";
 
 export const Route = createFileRoute("/teach/students")({
   head: () => ({
-    meta: [{ title: "Students · Lecturer Workspace — THEORYLAB" }],
+    meta: [{ title: "Students Â· Lecturer Workspace â€” ORGEKWO" }],
   }),
   component: LecturerStudentsPage,
 });
@@ -52,7 +52,7 @@ function LecturerStudentsPage() {
           aria-label="Search students"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter by student name…"
+          placeholder="Filter by student nameâ€¦"
           className="h-10 w-full rounded-[2px] border border-input bg-paper px-3.5 text-sm outline-none focus:border-primary sm:w-64"
         />
       </div>

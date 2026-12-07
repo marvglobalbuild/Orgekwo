@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { Info, Plus } from "lucide-react";
 import { useState } from "react";
 
@@ -12,7 +12,7 @@ import { DEMO_LECTURER_SNAPSHOT } from "@/content/workspaces";
 
 export const Route = createFileRoute("/teach/classes")({
   head: () => ({
-    meta: [{ title: "My Classes · Lecturer Workspace — THEORYLAB" }],
+    meta: [{ title: "My Classes Â· Lecturer Workspace â€” ORGEKWO" }],
   }),
   component: LecturerClassesPage,
 });

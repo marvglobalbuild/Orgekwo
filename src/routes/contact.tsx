@@ -5,10 +5,10 @@ import { TextPage } from "@/components/layout/TextPage";
 export const Route = createFileRoute("/contact")({
   head: () => ({
     meta: [
-      { title: "Contact — THEORYLAB" },
-      { name: "description", content: "How to reach the THEORYLAB team." },
-      { property: "og:title", content: "Contact — THEORYLAB" },
-      { property: "og:description", content: "How to reach the THEORYLAB team." },
+      { title: "Contact — ORGEKWO" },
+      { name: "description", content: "How to reach the ORGEKWO team." },
+      { property: "og:title", content: "Contact — ORGEKWO" },
+      { property: "og:description", content: "How to reach the ORGEKWO team." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -16,7 +16,7 @@ export const Route = createFileRoute("/contact")({
   component: () => (
     <TextPage
       title="Contact"
-      intro="THEORYLAB is in development. A contact address for students, lecturers and institutions will be published here at launch."
+      intro="ORGEKWO is in active development. A contact address for students, lecturers and institutions will be published here at launch."
     >
       <section>
         <h2>Lecturers and institutions</h2>

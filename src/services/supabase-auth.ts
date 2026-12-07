@@ -179,7 +179,7 @@ export async function hydrateAuthSession(
       status: "error",
       code: "account_inactive",
       message:
-        "This account is currently suspended or archived and cannot access THEORYLAB workspaces.",
+        "This account is currently suspended or archived and cannot access ORGEKWO workspaces.",
     };
   }
 

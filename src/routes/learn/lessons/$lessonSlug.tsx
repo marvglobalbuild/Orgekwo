@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 
 import { LessonReader } from "@/components/academy/LessonReader";
@@ -8,7 +8,7 @@ import { useAcademyCatalog } from "@/lib/useAcademyCatalog";
 
 export const Route = createFileRoute("/learn/lessons/$lessonSlug")({
   head: () => ({
-    meta: [{ title: "Theory Lesson · Academy — THEORYLAB" }],
+    meta: [{ title: "Theory Lesson Â· Academy â€” ORGEKWO" }],
   }),
   component: AcademyLessonPage,
 });

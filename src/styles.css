@@ -1,6 +1,6 @@
-/*
+﻿/*
  * Tailwind v4 entry: config lives here, with no tailwind.config.js or PostCSS plugin.
- * Keep every @import in this top block. Web fonts load via <link> in src/routes/__root.tsx.
+ * Keep every @import in this top block. Typography loads self-hosted .woff2 subsets from /fonts/.
  */
 @import "tailwindcss" source(none);
 @source "../src";
@@ -8,8 +8,44 @@
 
 @custom-variant dark (&:is(.dark *));
 
+@font-face {
+  font-family: "Bodoni Moda";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/bodoni-moda-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Bodoni Moda";
+  font-style: italic;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/bodoni-moda-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Bodoni Moda";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/bodoni-moda-symbols.woff2") format("woff2");
+  unicode-range: U+266D-266F, U+25A0-27BF;
+}
+
+@font-face {
+  font-family: "Manrope";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/manrope-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 /*
- * THEORYLAB design system — a crisp concert-programme look for a precise learning tool.
+ * ORGEKWO design system â€” a crisp concert-programme look for a precise learning tool.
  * White grounds, navy ink, cobalt blue for actions, signal red as a sparing accent,
  * and dark "ink" sections for contrast. All colours are oklch.
  */
@@ -237,7 +273,7 @@
   opacity: 0.6;
 }
 
-/* Subtle paper grain for light sections — no animation */
+/* Subtle paper grain for light sections â€” no animation */
 @utility paper-grain {
   background-image: radial-gradient(oklch(0.225 0.05 262.9 / 0.03) 1px, transparent 1px);
   background-size: 3px 3px;

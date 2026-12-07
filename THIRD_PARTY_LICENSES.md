@@ -1,6 +1,6 @@
-# SONORA Third-Party Software & Asset Licenses
+# ORGEKWO Third-Party Software & Asset Licenses
 
-This document tracks verified third-party packages, system binaries, and audio assets currently installed in SONORA, alongside planned Run 2+ dependencies (explicitly marked as not yet installed).
+This document tracks verified third-party packages, system binaries, and audio assets used by ORGEKWO's shared audio and MIDI processing engine.
 
 ---
 
@@ -38,12 +38,12 @@ Verified from `services/music-engine/.venv` package metadata:
 
 | Component | Installed Version / Artifact | License | Commercial Use | Notes & Required Notices |
 | --- | --- | --- | --- | --- |
-| **FFmpeg / FFprobe** (invoked via subprocess CLI) | System binary (`pcm_s16le`, `pcm_s24le`, `flac`, `libmp3lame`) | LGPL-2.1+ / GPL depending on system build | Permitted via external process invocation | SONORA invokes `ffmpeg` and `ffprobe` strictly as separate OS subprocesses. Production containers should use LGPL-configured FFmpeg builds unless GPL compliance is maintained. |
-| **FluidSynth** (invoked via subprocess CLI) | `2.3.1` (`/usr/bin/fluidsynth`, Debian `2.3.1-2`) | **LGPL-2.1-or-later** | Permitted via external subprocess CLI | SONORA invokes `fluidsynth` strictly as a separate OS process via safe argument arrays (`asyncio.create_subprocess_exec`) — never statically linked into proprietary code. |
-| **MuseScore General SoundFont (Full SF3)** | `0.2.1` (`musescore-general-soundfont`, `/usr/share/sounds/sf3/MuseScore_General.sf3`, 82 MB, SHA-256 `f9a37b36655f23e167c66ec91bef6097c8e99be29286219a54062919eb41aeae`) | **MIT License** (embedded samples verified **MIT, CC0, or Public Domain**) | **Permitted** (commercial audio rendering & redistribution permitted with copyright notices preserved; zero GPL or CC-NC samples) | Primary SONORA GM SoundFont stored in persistent read-only system storage outside git and outside user upload directories. Required MIT copyright attributions listed below. |
+| **FFmpeg / FFprobe** (invoked via subprocess CLI) | System binary (`pcm_s16le`, `pcm_s24le`, `flac`, `libmp3lame`) | LGPL-2.1+ / GPL depending on system build | Permitted via external process invocation | ORGEKWO invokes `ffmpeg` and `ffprobe` strictly as separate OS subprocesses. Production containers should use LGPL-configured FFmpeg builds unless GPL compliance is maintained. |
+| **FluidSynth** (invoked via subprocess CLI) | `2.3.1` (`/usr/bin/fluidsynth`, Debian `2.3.1-2`) | **LGPL-2.1-or-later** | Permitted via external subprocess CLI | ORGEKWO invokes `fluidsynth` strictly as a separate OS process via safe argument arrays (`asyncio.create_subprocess_exec`) — never statically linked into proprietary code. |
+| **MuseScore General SoundFont (Full SF3)** | `0.2.1` (`musescore-general-soundfont`, `/usr/share/sounds/sf3/MuseScore_General.sf3`, 82 MB, SHA-256 `f9a37b36655f23e167c66ec91bef6097c8e99be29286219a54062919eb41aeae`) | **MIT License** (embedded samples verified **MIT, CC0, or Public Domain**) | **Permitted** (commercial audio rendering & redistribution permitted with copyright notices preserved; zero GPL or CC-NC samples) | Primary ORGEKWO GM SoundFont stored in persistent read-only system storage outside git and outside user upload directories. Required MIT copyright attributions listed below. |
 | **FluidR3 GM SoundFont** *(Debian transitive dependency of `fluidsynth`)* | `3.1-5.3` (`fluid-soundfont-gm`, `/usr/share/sounds/sf2/FluidR3_GM.sf2`) | **MIT License** | Permitted (copyright notice required) | Fallback GM SoundFont installed by Debian `fluidsynth` dependency; `InstrumentResourceManager` prioritizes `MuseScore_General.sf2` / `MuseScore_General.sf3` first. |
 | **libsndfile** (`1.2.2` bundled in `soundfile` manylinux wheel; or OS `libsndfile1`) | `1.2.2` | LGPL-2.1-or-later | Permitted (dynamic library) | Required by `soundfile`; bundled in Linux x86_64 wheels; install `libsndfile1` on non-bundled platforms. |
-| **Valkey** (recommended external broker) | External service | BSD-3-Clause | Permitted | External managed/container service; no broker server code is embedded in SONORA. |
+| **Valkey** (recommended external broker) | External service | BSD-3-Clause | Permitted | External managed/container service; no broker server code is embedded in ORGEKWO. |
 
 #### Required Copyright & Attribution Notices — MuseScore General SoundFont (MIT)
 

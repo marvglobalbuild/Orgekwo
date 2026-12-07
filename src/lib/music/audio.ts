@@ -41,7 +41,20 @@ let engine: Engine | null = null;
 let enginePromise: Promise<Engine> | null = null;
 let rawContext: AudioContext | null = null;
 let silentAudio: HTMLAudioElement | null = null;
+let tonePrefetched = false;
 const listeners = new Set<() => void>();
+
+/**
+ * Warms the dynamic `tone` chunk cleanly on user intent (hover/focus) without
+ * initializing Web Audio prior to an explicit user gesture.
+ */
+export function prefetchAudioEngine(): void {
+  if (typeof window === "undefined" || tonePrefetched) return;
+  tonePrefetched = true;
+  void import("tone").catch(() => {
+    tonePrefetched = false;
+  });
+}
 
 function setStatus(next: AudioStatus) {
   status = next;
@@ -121,6 +134,12 @@ async function createEngine(): Promise<Engine> {
   if (rawContext) Tone.setContext(rawContext);
   await Tone.start();
   setStatus("loading");
+
+  // Yield one paint frame so UI play/pause controls update immediately (low INP) before
+  // Tone.Reverb generates its impulse response on the main thread.
+  if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+    await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+  }
 
   const output = new Tone.Volume(-4).toDestination();
   const reverb = new Tone.Reverb({ decay: 2.4, wet: 0.18 }).connect(output);

@@ -4,7 +4,7 @@ from typing import Any
 
 
 class MusicEngineError(Exception):
-    """Base structured exception for the SONORA Music Intelligence Engine."""
+    """Base structured exception for the ORGEKWO Audio & Music Processing Engine."""
 
     def __init__(
         self,

@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import {
   ArrowUpDown,
   BookOpen,
@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/learn/harmony")({
   head: () => ({
-    meta: [{ title: "Interactive Harmony Studio · Interactive Labs — THEORYLAB" }],
+    meta: [{ title: "Interactive Harmony Studio Â· Interactive Labs â€” ORGEKWO" }],
   }),
   component: LearnerHarmonyPage,
 });
@@ -59,20 +59,20 @@ function LearnerHarmonyPage() {
   return (
     <div className="space-y-8 pb-12">
       <PreviewNotice
-        title="Interactive Music Labs · Module 4: Harmony Studio"
+        title="Interactive Music Labs Â· Module 4: Harmony Studio"
         message="Polyphonic tertian chord construction, figured bass inversions, progression realization, and automated 4-part SATB voice leading checks are active."
       />
 
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <PageHeader
-          eyebrow="Interactive Music Labs · Module 4"
+          eyebrow="Interactive Music Labs Â· Module 4"
           title="Interactive Harmony Studio"
           description="Explore tertian chord construction, inversions with figured bass, functional diatonic progressions, and classical SATB voice leading with automated rule diagnostics."
         />
 
         <div className="flex items-center gap-2 rounded border border-border bg-paper px-3 py-1.5 text-xs text-muted-foreground shrink-0">
           <Sparkles className="size-3.5 text-crimson-deep" />
-          <span>Polyphonic Audio · Grand Staff Engraving · Voice Leading Rule Engine</span>
+          <span>Polyphonic Audio Â· Grand Staff Engraving Â· Voice Leading Rule Engine</span>
         </div>
       </div>
 

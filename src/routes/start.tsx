@@ -25,9 +25,9 @@ export const Route = createFileRoute("/start")({
   },
   head: () => ({
     meta: [
-      { title: "Start learning — THEORYLAB" },
-      { name: "description", content: "Choose your level and focus to preview where your THEORYLAB learning path begins." },
-      { property: "og:title", content: "Start learning — THEORYLAB" },
+      { title: "Start learning — ORGEKWO" },
+      { name: "description", content: "Choose your level and focus to preview where your ORGEKWO learning path begins." },
+      { property: "og:title", content: "Start learning — ORGEKWO" },
       { property: "og:description", content: "Preview your starting point in classical music theory." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -189,7 +189,7 @@ function StartPage() {
                     </p>
                   )}
                   <div className="mt-10 border border-primary/25 bg-paper p-6">
-                    <p className="font-display text-xl">Full lessons open with the launch of THEORYLAB accounts.</p>
+                    <p className="font-display text-xl">Full lessons open inside ORGEKWO learning workspaces.</p>
                     <p className="mt-2 text-sm text-muted-foreground">
                       Until then, the keyboard, notation and interval demonstrations are free to use on the home
                       page.

@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
+﻿import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   Activity,
   BookOpenCheck,
@@ -39,7 +39,7 @@ const TITLES: Record<string, string> = {
 export const Route = createFileRoute("/admin")({
   head: () => ({
     meta: [
-      { title: "Administration — THEORYLAB" },
+      { title: "Administration â€” ORGEKWO" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),

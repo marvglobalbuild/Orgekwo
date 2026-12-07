@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { useState } from "react";
 
@@ -15,7 +15,7 @@ import { useAcademyCatalog } from "@/lib/useAcademyCatalog";
 
 export const Route = createFileRoute("/learn/courses")({
   head: () => ({
-    meta: [{ title: "Courses · Theory Academy — THEORYLAB" }],
+    meta: [{ title: "Courses Â· Theory Academy â€” ORGEKWO" }],
   }),
   component: LearnerCoursesPage,
 });
@@ -116,10 +116,10 @@ function LearnerCoursesPage() {
                 <div>
                   <div className="flex flex-wrap items-baseline justify-between gap-2 text-xs text-muted-foreground">
                     <span className="uppercase tracking-[0.14em] text-crimson-deep">
-                      Path {course.learningPathNumeral} · {formatAcademyLevel(course.level)}
+                      Path {course.learningPathNumeral} Â· {formatAcademyLevel(course.level)}
                     </span>
                     <span className="tabular-nums">
-                      {course.estimatedMinutes} min · {course.lessonCount} lessons
+                      {course.estimatedMinutes} min Â· {course.lessonCount} lessons
                     </span>
                   </div>
 

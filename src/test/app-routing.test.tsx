@@ -74,6 +74,13 @@ describe("App routing", () => {
 
     expect(last?.routeId).toBe(rootRouteId);
   });
+
+  it("excludes discontinued /learn/accompaniment route", () => {
+    const router = createAppRouter();
+    expect("/learn/accompaniment" in router.routesByPath).toBe(false);
+    const matches = router.matchRoutes("/learn/accompaniment");
+    expect(matches.some((m) => m.routeId === "/learn/accompaniment")).toBe(false);
+  });
 });
 
 describe("Service boundaries when Supabase env is not supplied", () => {

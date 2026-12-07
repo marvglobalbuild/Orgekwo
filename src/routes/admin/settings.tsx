@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,7 +15,7 @@ import {
 
 export const Route = createFileRoute("/admin/settings")({
   head: () => ({
-    meta: [{ title: "Settings · Administration — THEORYLAB" }],
+    meta: [{ title: "Settings Â· Administration â€” ORGEKWO" }],
   }),
   component: AdminSettingsPage,
 });
@@ -89,7 +89,7 @@ function AdminSettingsPage() {
       <PageHeader
         eyebrow="Platform Governance"
         title="Settings"
-        description="Role assignment policies and Supabase integration readiness for THEORYLAB."
+        description="Role assignment policies and Supabase integration readiness for ORGEKWO."
         action={
           <Button
             type="button"
@@ -97,7 +97,7 @@ function AdminSettingsPage() {
             onClick={handleCheckConnection}
             disabled={checking}
           >
-            {checking ? "Checking Supabase…" : "Verify Supabase configuration"}
+            {checking ? "Checking Supabaseâ€¦" : "Verify Supabase configuration"}
           </Button>
         }
       />

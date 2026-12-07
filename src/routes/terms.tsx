@@ -5,10 +5,10 @@ import { TextPage } from "@/components/layout/TextPage";
 export const Route = createFileRoute("/terms")({
   head: () => ({
     meta: [
-      { title: "Terms of use — THEORYLAB" },
-      { name: "description", content: "Terms for using the THEORYLAB preview." },
-      { property: "og:title", content: "Terms of use — THEORYLAB" },
-      { property: "og:description", content: "Terms for using the THEORYLAB preview." },
+      { title: "Terms of use — ORGEKWO" },
+      { name: "description", content: "Terms for using the ORGEKWO platform." },
+      { property: "og:title", content: "Terms of use — ORGEKWO" },
+      { property: "og:description", content: "Terms for using the ORGEKWO platform." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

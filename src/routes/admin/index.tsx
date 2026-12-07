@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+﻿import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 
 import {
@@ -12,7 +12,7 @@ import { useAuth } from "@/lib/auth-context";
 
 export const Route = createFileRoute("/admin/")({
   head: () => ({
-    meta: [{ title: "Overview · Administration — THEORYLAB" }],
+    meta: [{ title: "Overview Â· Administration â€” ORGEKWO" }],
   }),
   component: AdminOverviewPage,
 });
@@ -61,12 +61,12 @@ function AdminOverviewPage() {
   return (
     <div className="space-y-10">
       <PreviewNotice
-        title="Verified administrator session · Management queries pending"
+        title="Verified administrator session Â· Management queries pending"
         message="Access to this console is verified against Supabase Auth and PostgreSQL user_roles. Directory and curriculum mutation controls will connect in subsequent phases."
       />
 
       <PageHeader
-        eyebrow={session ? `Administrator Dashboard · ${session.displayName}` : "System Governance"}
+        eyebrow={session ? `Administrator Dashboard Â· ${session.displayName}` : "System Governance"}
         title="Platform overview"
         description="Central oversight for user roles, faculty provisioning, curriculum structure and system policies."
       />

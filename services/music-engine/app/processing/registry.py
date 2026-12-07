@@ -8,7 +8,6 @@ from typing import Any
 from app.audio.validation import FORMAT_MIME_TYPES
 from app.core.config import Settings
 from app.core.errors import ModelNotIntegratedError
-from app.processing.accompaniment import AccompanimentOrchestrator
 from app.processing.artifacts import JobArtifactTracker
 from app.processing.instruments import InstrumentResourceManager
 from app.processing.interfaces import (
@@ -18,12 +17,15 @@ from app.processing.interfaces import (
     DecodedAudio,
     InstrumentPlaybackInterface,
     MIDIProcessingInterface,
-    MusicXMLGenerationInterface,
     MixingAndRenderingInterface,
+    MixingAndRenderingRequest,
+    MixTrackInput,
+    MusicXMLGenerationInterface,
     PitchExtractionInterface,
     SourceSeparationInterface,
     TranscriptionInterface,
 )
+from app.schemas.audio import AudioFormat
 from app.schemas.capabilities import (
     EngineCapabilitiesResponse,
     EngineLimits,
@@ -75,7 +77,6 @@ class ProcessingEngineRegistry:
         playback: InstrumentPlaybackInterface | None = None,
         mixing: MixingAndRenderingInterface | None = None,
         instruments: InstrumentResourceManager | None = None,
-        accompaniment: AccompanimentOrchestrator | None = None,
         storage: StorageAdapter | None = None,
     ) -> None:
         self._settings = settings
@@ -90,12 +91,7 @@ class ProcessingEngineRegistry:
         self.playback = playback
         self.mixing = mixing
         self.instruments = instruments
-        self.accompaniment = accompaniment
-        inferred_storage = (
-            storage
-            or (getattr(accompaniment, "_storage", None) if accompaniment is not None else None)
-            or getattr(ingestion, "_storage", None)
-        )
+        inferred_storage = storage or getattr(ingestion, "_storage", None)
         self.storage: StorageAdapter | None = (
             inferred_storage if isinstance(inferred_storage, StorageAdapter) else None
         )
@@ -119,7 +115,6 @@ class ProcessingEngineRegistry:
             JobType.SOURCE_SEPARATION: self.separation is not None,
             JobType.PITCH_EXTRACTION: self.pitch is not None,
             JobType.MUSIC_TRANSCRIPTION: self.transcription is not None,
-            JobType.ACCOMPANIMENT_GENERATION: self.accompaniment is not None,
             JobType.AUDIO_RENDERING: self.playback is not None and self.mixing is not None,
         }
         return mapping.get(job_type, False)
@@ -185,32 +180,55 @@ class ProcessingEngineRegistry:
             res = await self.transcription.transcribe(decoded)
             return JobExecutionOutput(result=res.model_dump(mode="json"))
 
-        if job.job_type == JobType.ACCOMPANIMENT_GENERATION:
-            if self.accompaniment is None:
-                raise ModelNotIntegratedError(job.job_type.value, "AccompanimentOrchestrator")
-            include_mix = bool(job.parameters.get("mix_with_vocal") is True)
-            result_payload, artifacts = await self.accompaniment.generate_and_master(
-                job,
-                decoded,
-                workspace_dir,
-                include_mix_and_export=include_mix,
-                artifact_tracker=artifact_tracker,
-                on_progress=on_progress,
-            )
-            return JobExecutionOutput(result=result_payload, artifacts=artifacts)
-
         if job.job_type == JobType.AUDIO_RENDERING:
-            if self.mixing is None or self.accompaniment is None:
+            if self.playback is None or self.mixing is None:
                 raise ModelNotIntegratedError(job.job_type.value, "MixingAndRenderingInterface")
-            result_payload, artifacts = await self.accompaniment.generate_and_master(
-                job,
-                decoded,
-                workspace_dir,
-                include_mix_and_export=True,
-                artifact_tracker=artifact_tracker,
-                on_progress=on_progress,
+            raw_fmt = str(job.parameters.get("output_format") or "wav").lower()
+            out_fmt = AudioFormat(raw_fmt) if raw_fmt in {"wav", "flac", "mp3"} else AudioFormat.WAV
+            render_dir = workspace_dir / "render_output"
+            render_dir.mkdir(parents=True, exist_ok=True)
+            render_res = await self.mixing.mix_and_render(
+                MixingAndRenderingRequest(
+                    tracks=[
+                        MixTrackInput(
+                            track_id="primary",
+                            audio_path=decoded.working_wav_path,
+                            gain_db=0.0,
+                            pan=0.0,
+                        )
+                    ],
+                    output_format=out_fmt,
+                    sample_rate_hz=decoded.sample_rate_hz,
+                ),
+                render_dir,
             )
-            return JobExecutionOutput(result=result_payload, artifacts=artifacts)
+            artifacts: list[JobArtifactRef] = []
+            local_out = Path(render_res.output_path)
+            if self.storage is not None and local_out.is_file():
+                obj_path = f"{job.user_id}/jobs/{job.job_id}/{local_out.name}"
+                mime_list = FORMAT_MIME_TYPES.get(out_fmt, ["audio/wav"])
+                await self.storage.upload_from_path(
+                    job.source_audio.bucket,
+                    obj_path,
+                    local_out,
+                    mime_list[0],
+                )
+                if artifact_tracker is not None:
+                    artifact_tracker.record_upload(job.source_audio.bucket, obj_path)
+                artifacts.append(
+                    JobArtifactRef(
+                        artifact_type=f"rendered_audio_{out_fmt.value}",
+                        storage_backend=self.storage.backend_name,
+                        bucket=job.source_audio.bucket,
+                        object_path=obj_path,
+                        mime_type=mime_list[0],
+                        size_bytes=local_out.stat().st_size,
+                    )
+                )
+            return JobExecutionOutput(
+                result=render_res.model_dump(mode="json"),
+                artifacts=artifacts,
+            )
 
         raise ModelNotIntegratedError(job.job_type.value, "UnknownProcessingInterface")
 
@@ -339,10 +357,8 @@ class ProcessingEngineRegistry:
                 return "librosa-musical-analyzer"
             if job_type == JobType.PITCH_EXTRACTION and self.pitch is not None:
                 return "librosa-pyin-monophonic"
-            if job_type == JobType.ACCOMPANIMENT_GENERATION and self.accompaniment is not None:
-                return "sonora-arranger+mido+fluidsynth"
             if job_type == JobType.AUDIO_RENDERING and self.playback is not None and self.mixing is not None:
-                return "sonora-arranger+mido+fluidsynth+pyloudnorm+ffmpeg"
+                return "mido+fluidsynth+pyloudnorm+ffmpeg"
             return None
 
         def job_cap(
@@ -366,31 +382,31 @@ class ProcessingEngineRegistry:
         job_types = [
             job_cap(
                 JobType.AUDIO_ANALYSIS,
-                ["song_analysis_studio", "ai_accompaniment_studio"],
+                ["instrument_practice_companion", "conducting_practice_studio"],
                 ["AudioIngestionInterface", "AudioDecodingInterface", "AudioAnalysisInterface"],
                 "Detect tempo, beat grid, key signature, harmonic progression, and structural phrasing.",
             ),
             job_cap(
                 JobType.INSTRUMENT_DETECTION,
-                ["song_analysis_studio", "instrument_analysis_studio"],
+                ["instrument_practice_companion"],
                 ["AudioIngestionInterface", "AudioDecodingInterface", "AudioAnalysisInterface"],
                 "Identify prominent instruments and ensemble density with uncertainty metadata.",
             ),
             job_cap(
                 JobType.SOURCE_SEPARATION,
-                ["instrument_analysis_studio", "song_analysis_studio"],
+                ["instrument_practice_companion"],
                 ["AudioIngestionInterface", "AudioDecodingInterface", "SourceSeparationInterface"],
                 "Separate recordings into isolated musical stems while preserving original recordings.",
             ),
             job_cap(
                 JobType.PITCH_EXTRACTION,
-                ["song_analysis_studio", "ai_accompaniment_studio"],
+                ["instrument_practice_companion"],
                 ["AudioIngestionInterface", "AudioDecodingInterface", "PitchExtractionInterface"],
-                "Extract monophonic vocal F0 or polyphonic pitch contours with confidence scores.",
+                "Extract monophonic melody/instrument F0 contours with confidence scores.",
             ),
             job_cap(
                 JobType.MUSIC_TRANSCRIPTION,
-                ["song_analysis_studio", "instrument_analysis_studio"],
+                ["composition_studio", "instrument_practice_companion"],
                 [
                     "AudioIngestionInterface",
                     "AudioDecodingInterface",
@@ -402,27 +418,14 @@ class ProcessingEngineRegistry:
                 "Transcribe audio into editable MIDI and MusicXML notation.",
             ),
             job_cap(
-                JobType.ACCOMPANIMENT_GENERATION,
-                ["ai_accompaniment_studio"],
-                [
-                    "AudioIngestionInterface",
-                    "AudioDecodingInterface",
-                    "PitchExtractionInterface",
-                    "AudioAnalysisInterface",
-                    "MIDIProcessingInterface",
-                    "InstrumentPlaybackInterface",
-                ],
-                "Generate beat-aligned multi-instrument MIDI and synthesized accompaniment audio conditioned on vocal melody (final vocal mixing belongs to Run 3).",
-            ),
-            job_cap(
                 JobType.AUDIO_RENDERING,
-                ["song_analysis_studio", "instrument_analysis_studio", "ai_accompaniment_studio"],
+                ["composition_studio", "instrument_practice_companion"],
                 [
                     "MIDIProcessingInterface",
                     "InstrumentPlaybackInterface",
                     "MixingAndRenderingInterface",
                 ],
-                "Mix vocal + accompaniment non-destructively with LUFS loudness normalization and polished audio export (Phase 5.2 Run 3).",
+                "Render MIDI/audio tracks via FluidSynth SoundFont with ITU-R BS.1770-4 loudness normalization and WAV/FLAC/MP3 export.",
             ),
         ]
 

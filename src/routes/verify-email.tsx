@@ -22,9 +22,9 @@ export const Route = createFileRoute("/verify-email")({
   }),
   head: () => ({
     meta: [
-      { title: "Verify email — THEORYLAB" },
-      { name: "description", content: "Confirm your THEORYLAB account email address." },
-      { property: "og:title", content: "Verify email — THEORYLAB" },
+      { title: "Verify email — ORGEKWO" },
+      { name: "description", content: "Confirm your ORGEKWO account email address." },
+      { property: "og:title", content: "Verify email — ORGEKWO" },
       { property: "og:type", content: "website" },
       { name: "robots", content: "noindex" },
     ],

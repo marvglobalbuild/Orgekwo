@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { Info, UserPlus } from "lucide-react";
 import { useState } from "react";
 
@@ -8,7 +8,7 @@ import { DEMO_ADMIN_USERS } from "@/content/workspaces";
 
 export const Route = createFileRoute("/admin/lecturers")({
   head: () => ({
-    meta: [{ title: "Lecturers · Administration — THEORYLAB" }],
+    meta: [{ title: "Lecturers Â· Administration â€” ORGEKWO" }],
   }),
   component: AdminLecturersPage,
 });

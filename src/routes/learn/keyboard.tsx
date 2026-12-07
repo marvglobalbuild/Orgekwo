@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import {
   BookOpen,
   Keyboard,
@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/learn/keyboard")({
   head: () => ({
-    meta: [{ title: "Virtual Piano Keyboard · Interactive Labs — THEORYLAB" }],
+    meta: [{ title: "Virtual Piano Keyboard Â· Interactive Labs â€” ORGEKWO" }],
   }),
   component: LearnerKeyboardPage,
 });
@@ -35,20 +35,20 @@ function LearnerKeyboardPage() {
   return (
     <div className="space-y-8 pb-12">
       <PreviewNotice
-        title="Interactive Music Labs · Module 2: Virtual Keyboard"
+        title="Interactive Music Labs Â· Module 2: Virtual Keyboard"
         message="Acoustic piano synthesis and polyphonic multi-octave touch response are active. Play via mouse, touch screen, or physical computer keyboard shortcuts."
       />
 
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <PageHeader
-          eyebrow="Interactive Music Labs · Module 2"
+          eyebrow="Interactive Music Labs Â· Module 2"
           title="Virtual Piano Keyboard"
           description="Explore pitch geography, octaves, semitones, and enharmonics with a realistic, multi-octave interactive piano keyboard."
         />
 
         <div className="flex items-center gap-2 rounded border border-border bg-paper px-3 py-1.5 text-xs text-muted-foreground shrink-0">
           <Sparkles className="size-3.5 text-crimson-deep" />
-          <span>Polyphonic Audio Engine · A4 = 440 Hz</span>
+          <span>Polyphonic Audio Engine Â· A4 = 440 Hz</span>
         </div>
       </div>
 

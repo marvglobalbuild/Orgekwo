@@ -9,8 +9,52 @@ import {
   type ReactNode,
 } from "react";
 
-import { isSupabaseConfigured } from "@/lib/supabase";
-import { authService, type AuthSession, type UserRole } from "@/services";
+import type { AuthSession, UserRole } from "@/services/contracts";
+
+const DEMO_SESSION_STORAGE_KEY = "orgekwo_presentation_demo_session";
+const PUBLIC_STATIC_PATHS = new Set(["/", "/start", "/contact", "/privacy", "/terms"]);
+
+let authDepsPromise: Promise<{
+  isSupabaseConfigured: typeof import("@/lib/supabase")["isSupabaseConfigured"];
+  authService: typeof import("@/services")["authService"];
+}> | null = null;
+
+function loadAuthDependencies() {
+  if (!authDepsPromise) {
+    authDepsPromise = Promise.all([
+      import("@/lib/supabase"),
+      import("@/services"),
+    ]).then(([supabaseMod, servicesMod]) => ({
+      isSupabaseConfigured: supabaseMod.isSupabaseConfigured,
+      authService: servicesMod.authService,
+    }));
+  }
+  return authDepsPromise;
+}
+
+function hasPotentialBrowserAuthState(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    const hash = window.location.hash || "";
+    const search = window.location.search || "";
+    if (
+      hash.includes("access_token=") ||
+      hash.includes("type=recovery") ||
+      search.includes("code=")
+    ) {
+      return true;
+    }
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith("sb-") && k.endsWith("-auth-token")) {
+        return true;
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
 
 export interface AuthContextValue {
   /** False until initial browser session check completes (guarantees identical SSR + first client paint). */
@@ -30,7 +74,13 @@ export interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({
+  children,
+  pathname,
+}: {
+  children: ReactNode;
+  pathname?: string;
+}) {
   const [initialized, setInitialized] = useState(false);
   const [loading, setLoading] = useState(true);
   const [configured, setConfigured] = useState(true);
@@ -39,13 +89,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [recoveryMode, setRecoveryMode] = useState(false);
   const seqRef = useRef(0);
 
+  const shouldDeferSupabaseRuntime = Boolean(
+    pathname && PUBLIC_STATIC_PATHS.has(pathname) && !hasPotentialBrowserAuthState(),
+  );
+
   const refreshSession = useCallback(async (): Promise<AuthSession | null> => {
     const seq = ++seqRef.current;
 
-    // Check presentation demo entry in browser sessionStorage
     if (typeof window !== "undefined") {
       try {
-        const demoRaw = window.sessionStorage.getItem("theorylab_presentation_demo_session");
+        const demoRaw = window.sessionStorage.getItem(DEMO_SESSION_STORAGE_KEY);
         if (demoRaw) {
           const parsed = JSON.parse(demoRaw) as AuthSession;
           if (parsed && parsed.userId && seq === seqRef.current) {
@@ -61,6 +114,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Ignore JSON/sessionStorage access errors
       }
     }
+
+    const { isSupabaseConfigured, authService } = await loadAuthDependencies();
+    if (seq !== seqRef.current) return null;
 
     const isConfigured = isSupabaseConfigured();
     setConfigured(isConfigured);
@@ -99,38 +155,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    void refreshSession();
+    let unsubscribe: (() => void) | undefined;
 
-    const unsubscribe = authService.onAuthStateChange((event, nextSession) => {
-      if (!mounted) return;
-      seqRef.current += 1;
-      setConfigured(isSupabaseConfigured());
-      setSession(nextSession);
+    if (shouldDeferSupabaseRuntime) {
+      try {
+        const demoRaw = window.sessionStorage.getItem(DEMO_SESSION_STORAGE_KEY);
+        if (demoRaw) {
+          const parsed = JSON.parse(demoRaw) as AuthSession;
+          if (parsed && parsed.userId) {
+            setConfigured(true);
+            setSession(parsed);
+            setError(null);
+            setLoading(false);
+            setInitialized(true);
+            return;
+          }
+        }
+      } catch {
+        // Ignore sessionStorage errors
+      }
+      setSession(null);
       setError(null);
       setLoading(false);
       setInitialized(true);
-      if (event === "PASSWORD_RECOVERY") {
-        setRecoveryMode(true);
-      } else if (event === "SIGNED_OUT") {
-        setRecoveryMode(false);
+      return;
+    }
+
+    // Register auth state change listener BEFORE resolving initial session so no
+    // auth transitions or test event triggers can race past subscription.
+    void loadAuthDependencies().then(({ isSupabaseConfigured, authService }) => {
+      if (!mounted) return;
+      unsubscribe = authService.onAuthStateChange((event, nextSession) => {
+        if (!mounted) return;
+        seqRef.current += 1;
+        setConfigured(isSupabaseConfigured());
+        setSession(nextSession);
+        setError(null);
+        setLoading(false);
+        setInitialized(true);
+        if (event === "PASSWORD_RECOVERY") {
+          setRecoveryMode(true);
+        } else if (event === "SIGNED_OUT") {
+          setRecoveryMode(false);
+        }
+      });
+      if (mounted) {
+        void refreshSession();
       }
     });
 
     return () => {
       mounted = false;
-      unsubscribe();
+      unsubscribe?.();
     };
-  }, [refreshSession]);
+  }, [refreshSession, shouldDeferSupabaseRuntime]);
 
   const signOut = useCallback(async () => {
     seqRef.current += 1;
     if (typeof window !== "undefined") {
       try {
-        window.sessionStorage.removeItem("theorylab_presentation_demo_session");
+        window.sessionStorage.removeItem(DEMO_SESSION_STORAGE_KEY);
       } catch {
         // Ignore errors
       }
     }
+    const { authService } = await loadAuthDependencies();
     await authService.signOut();
     setSession(null);
     setError(null);
@@ -151,7 +240,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     seqRef.current += 1;
     const demoSession: AuthSession = {
       userId: "demo-presenter-guest",
-      email: "presenter-demo@theorylab.internal",
+      email: "presenter-demo@orgekwo.internal",
       role: "independent_learner",
       roles: ["independent_learner"],
       displayName: "Guest Presenter (Demo)",
@@ -162,10 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     if (typeof window !== "undefined") {
       try {
-        window.sessionStorage.setItem(
-          "theorylab_presentation_demo_session",
-          JSON.stringify(demoSession),
-        );
+        window.sessionStorage.setItem(DEMO_SESSION_STORAGE_KEY, JSON.stringify(demoSession));
       } catch {
         // Ignore quota/private mode errors
       }
@@ -234,7 +320,7 @@ const DEFAULT_AUTH_CONTEXT: AuthContextValue = {
   setSessionDirect: () => {},
   enterPresentationDemo: () => ({
     userId: "presenter-demo-guest",
-    email: "demo@theorylab.internal",
+    email: "demo@orgekwo.internal",
     role: "independent_learner",
     roles: ["independent_learner"],
     displayName: "Guest Presenter (Demo)",

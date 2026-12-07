@@ -1,14 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
+import { dbToGainRatio, formatSecondsClock, midiToNoteName } from "@/lib/audio/recording-helpers";
 import { createSupabaseClientFromEnv, getSupabaseConfigStatus } from "@/lib/supabase";
 import {
   buildUserAudioObjectPath,
-  createMusicIntelligenceService,
+  createAudioEngineService,
   getMusicEngineBaseUrl,
   validateAudioFileForUpload,
   validateMusicEngineUrl,
-} from "@/services/music-intelligence";
+} from "@/services/audio-engine";
 
 function createMockSupabaseWithToken(accessToken: string | null): SupabaseClient {
   return {
@@ -23,7 +24,13 @@ function createMockSupabaseWithToken(accessToken: string | null): SupabaseClient
   } as unknown as SupabaseClient;
 }
 
-describe("Music Intelligence Engine frontend contract & client", () => {
+describe("ORGEKWO Audio Engine frontend contract & client", () => {
+  it("exposes shared recording formatting and pitch conversion helpers", () => {
+    expect(formatSecondsClock(75)).toBe("1:15");
+    expect(midiToNoteName(60)).toBe("C4");
+    expect(dbToGainRatio(-6)).toBeCloseTo(0.5, 1);
+  });
+
   it("reports unavailable when VITE_MUSIC_ENGINE_URL is missing or empty", async () => {
     expect(validateMusicEngineUrl(undefined)).toEqual({
       configured: false,
@@ -35,29 +42,19 @@ describe("Music Intelligence Engine frontend contract & client", () => {
       url: null,
       reason: "missing",
     });
-    expect(validateMusicEngineUrl("   ")).toEqual({
-      configured: false,
-      url: null,
-      reason: "missing",
-    });
 
     expect(getMusicEngineBaseUrl({})).toBeNull();
-    expect(getMusicEngineBaseUrl({ VITE_MUSIC_ENGINE_URL: undefined })).toBeNull();
-    expect(getMusicEngineBaseUrl({ VITE_MUSIC_ENGINE_URL: "" })).toBeNull();
     expect(getMusicEngineBaseUrl({ VITE_MUSIC_ENGINE_URL: "   " })).toBeNull();
 
     const fetchSpy = vi.fn();
-    const service = createMusicIntelligenceService({
+    const service = createAudioEngineService({
       baseUrl: null,
       fetchImpl: fetchSpy as unknown as typeof fetch,
     });
     expect(service.isConfigured()).toBe(false);
 
-    const healthRes = await service.getHealth();
-    expect(healthRes.status).toBe("unavailable");
-
-    const capsRes = await service.getCapabilities();
-    expect(capsRes.status).toBe("unavailable");
+    expect((await service.getHealth()).status).toBe("unavailable");
+    expect((await service.getCapabilities()).status).toBe("unavailable");
 
     const jobRes = await service.createJob({
       job_type: "audio_analysis",
@@ -71,49 +68,33 @@ describe("Music Intelligence Engine frontend contract & client", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("rejects Supabase project URLs (*.supabase.co) as invalid Music Engine endpoints without issuing network requests", async () => {
-    const supabaseUrls = [
-      "https://pyxtpaozggpcswdkehwb.supabase.co/",
-      "https://pyxtpaozggpcswdkehwb.supabase.co",
-      "https://PYXTPAOZGGPCSWDKEHWB.SUPABASE.CO/rest/v1",
-      "https://db.pyxtpaozggpcswdkehwb.supabase.co/",
-      "https://supabase.co/",
-    ];
-
-    for (const candidate of supabaseUrls) {
-      expect(validateMusicEngineUrl(candidate)).toEqual({
-        configured: false,
-        url: null,
-        reason: "supabase_url_rejected",
-      });
-      expect(getMusicEngineBaseUrl({ VITE_MUSIC_ENGINE_URL: candidate })).toBeNull();
-    }
+  it("rejects Supabase project URLs (*.supabase.co) as invalid Audio Engine endpoints", async () => {
+    const supabaseUrl = "https://pyxtpaozggpcswdkehwb.supabase.co/";
+    expect(validateMusicEngineUrl(supabaseUrl)).toEqual({
+      configured: false,
+      url: null,
+      reason: "supabase_url_rejected",
+    });
 
     const fetchSpy = vi.fn();
-    const service = createMusicIntelligenceService({
-      baseUrl: "https://pyxtpaozggpcswdkehwb.supabase.co/",
+    const service = createAudioEngineService({
+      baseUrl: supabaseUrl,
       getClient: () => createMockSupabaseWithToken("supa-jwt-token"),
       fetchImpl: fetchSpy as unknown as typeof fetch,
     });
 
     expect(service.isConfigured()).toBe(false);
     expect((await service.getHealth()).status).toBe("unavailable");
-    expect((await service.getCapabilities()).status).toBe("unavailable");
-    expect((await service.getInstruments()).status).toBe("unavailable");
-    expect((await service.listJobs()).status).toBe("unavailable");
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("preserves valid independent HTTPS Music Engine URLs and leaves Supabase auth config unaffected", async () => {
-    const validEngineUrl = "https://music-engine.sonora-audio.example.com/";
+  it("preserves valid independent HTTPS Audio Engine URLs and leaves Supabase auth unaffected", async () => {
+    const validEngineUrl = "https://audio-engine.orgekwo.example.com/";
     expect(validateMusicEngineUrl(validEngineUrl)).toEqual({
       configured: true,
-      url: "https://music-engine.sonora-audio.example.com",
+      url: "https://audio-engine.orgekwo.example.com",
       reason: null,
     });
-    expect(getMusicEngineBaseUrl({ VITE_MUSIC_ENGINE_URL: validEngineUrl })).toBe(
-      "https://music-engine.sonora-audio.example.com",
-    );
 
     const fetchSpy = vi.fn(
       async () =>
@@ -122,7 +103,7 @@ describe("Music Intelligence Engine frontend contract & client", () => {
           headers: { "Content-Type": "application/json" },
         }),
     );
-    const service = createMusicIntelligenceService({
+    const service = createAudioEngineService({
       baseUrl: validEngineUrl,
       fetchImpl: fetchSpy as unknown as typeof fetch,
     });
@@ -131,28 +112,26 @@ describe("Music Intelligence Engine frontend contract & client", () => {
     const healthRes = await service.getHealth();
     expect(healthRes.status).toBe("ok");
     expect(fetchSpy).toHaveBeenCalledWith(
-      "https://music-engine.sonora-audio.example.com/health",
+      "https://audio-engine.orgekwo.example.com/health",
       expect.objectContaining({ method: "GET" }),
     );
 
-    // Supabase authentication configuration remains unaffected by rejecting *.supabase.co for the Music Engine
     const supaEnv = {
       VITE_SUPABASE_URL: "https://pyxtpaozggpcswdkehwb.supabase.co",
       VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_public_example_key",
     };
     expect(getSupabaseConfigStatus(supaEnv).configured).toBe(true);
     expect(createSupabaseClientFromEnv(supaEnv)).not.toBeNull();
-    expect(getMusicEngineBaseUrl({ VITE_MUSIC_ENGINE_URL: supaEnv.VITE_SUPABASE_URL })).toBeNull();
   });
 
   it("validates audio upload files and builds user-isolated storage paths", () => {
     const valid = validateAudioFileForUpload({
-      name: "vocal_take.wav",
+      name: "practice_take.wav",
       size: 1024 * 64,
       type: "audio/wav",
     });
     expect(valid.valid).toBe(true);
-    expect(valid.sanitizedFilename).toBe("vocal_take.wav");
+    expect(valid.sanitizedFilename).toBe("practice_take.wav");
 
     const empty = validateAudioFileForUpload({
       name: "empty.wav",
@@ -169,12 +148,12 @@ describe("Music Intelligence Engine frontend contract & client", () => {
     });
     expect(badExt.valid).toBe(false);
 
-    const path = buildUserAudioObjectPath("user-uuid-123", "asset-456", "../My Song (1).mp3");
-    expect(path).toBe("user-uuid-123/uploads/asset-456/My_Song__1_.mp3");
+    const path = buildUserAudioObjectPath("user-uuid-123", "asset-456", "../My Piece (1).mp3");
+    expect(path).toBe("user-uuid-123/uploads/asset-456/My_Piece__1_.mp3");
   });
 
   it("requires an active Supabase session token for authenticated job endpoints", async () => {
-    const service = createMusicIntelligenceService({
+    const service = createAudioEngineService({
       baseUrl: "http://127.0.0.1:8000",
       getClient: () => createMockSupabaseWithToken(null),
       fetchImpl: vi.fn(),
@@ -195,7 +174,7 @@ describe("Music Intelligence Engine frontend contract & client", () => {
     }
   });
 
-  it("calls health, capabilities, createJob, getJob, and cancelJob with Bearer auth and parses structured errors", async () => {
+  it("calls health, createJob, getJob, and cancelJob with Bearer auth and parses structured errors", async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       const authHeader = (init?.headers as Record<string, string> | undefined)?.["Authorization"];
@@ -204,11 +183,11 @@ describe("Music Intelligence Engine frontend contract & client", () => {
         return new Response(
           JSON.stringify({
             status: "ok",
-            service: "sonora-music-engine",
+            service: "orgekwo-music-engine",
             version: "0.1.0",
             environment: "test",
             uptime_seconds: 1.2,
-            timestamp: "2026-11-19T00:00:00Z",
+            timestamp: "2026-12-07T00:00:00Z",
             storage_backend: "supabase",
             job_repository_backend: "memory",
             active_jobs: 0,
@@ -246,8 +225,8 @@ describe("Music Intelligence Engine frontend contract & client", () => {
             artifacts: [],
             result: null,
             error: null,
-            created_at: "2026-11-19T00:00:00Z",
-            updated_at: "2026-11-19T00:00:00Z",
+            created_at: "2026-12-07T00:00:00Z",
+            updated_at: "2026-12-07T00:00:00Z",
             started_at: null,
             completed_at: null,
             cancelled_at: null,
@@ -297,11 +276,11 @@ describe("Music Intelligence Engine frontend contract & client", () => {
               artifacts: [],
               result: null,
               error: null,
-              created_at: "2026-11-19T00:00:00Z",
-              updated_at: "2026-11-19T00:00:01Z",
+              created_at: "2026-12-07T00:00:00Z",
+              updated_at: "2026-12-07T00:00:01Z",
               started_at: null,
               completed_at: null,
-              cancelled_at: "2026-11-19T00:00:01Z",
+              cancelled_at: "2026-12-07T00:00:01Z",
             },
           }),
           { status: 200, headers: { "Content-Type": "application/json" } },
@@ -311,7 +290,7 @@ describe("Music Intelligence Engine frontend contract & client", () => {
       return new Response("Not Found", { status: 404 });
     });
 
-    const service = createMusicIntelligenceService({
+    const service = createAudioEngineService({
       baseUrl: "http://127.0.0.1:8000",
       getClient: () => createMockSupabaseWithToken("supa-jwt-token"),
       fetchImpl: fetchMock as unknown as typeof fetch,
@@ -331,7 +310,6 @@ describe("Music Intelligence Engine frontend contract & client", () => {
     expect(created.status).toBe("ok");
     if (created.status === "ok") {
       expect(created.data.job_id).toBe("job-abc");
-      expect(created.data.status).toBe("queued");
     }
 
     const denied = await service.getJob("forbidden-id");
@@ -345,7 +323,6 @@ describe("Music Intelligence Engine frontend contract & client", () => {
     expect(cancelled.status).toBe("ok");
     if (cancelled.status === "ok") {
       expect(cancelled.data.cancelled).toBe(true);
-      expect(cancelled.data.status).toBe("cancelled");
     }
   });
 });

@@ -13,13 +13,13 @@ import { Lecturers } from "@/components/sections/Lecturers";
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "THEORYLAB — Music theory, understood differently" },
+      { title: "ORGEKWO — Music theory, practice & composition, understood differently" },
       {
         name: "description",
         content:
-          "Learn classical music theory through interactive lessons, a playable piano, engraved notation and listening exercises.",
+          "Learn music through interactive notation, a playable piano, ear training, practice tools, composition and academic study.",
       },
-      { property: "og:title", content: "THEORYLAB — Music theory, understood differently" },
+      { property: "og:title", content: "ORGEKWO — Music theory, practice & composition" },
       {
         property: "og:description",
         content: "Interactive lessons, a playable piano, real notation and ear training for music students.",

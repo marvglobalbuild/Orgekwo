@@ -285,6 +285,7 @@ export function Instrument() {
             <Staff
               chords={chords}
               height={160}
+              deferUntilVisible
               label={staffLabel(mode, played, interval.name)}
               selectedIndex={mode === "read" ? readIndex : mode === "play" ? activePlayIndex : null}
               {...(mode === "read"

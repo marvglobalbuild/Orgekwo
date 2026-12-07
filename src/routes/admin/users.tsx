@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { FilterTabs, PageHeader, PreviewNotice } from "@/components/workspace/WorkspacePrimitives";
@@ -6,7 +6,7 @@ import { DEMO_ADMIN_USERS, type DemoAdminUserRow } from "@/content/workspaces";
 
 export const Route = createFileRoute("/admin/users")({
   head: () => ({
-    meta: [{ title: "Users · Administration — THEORYLAB" }],
+    meta: [{ title: "Users Â· Administration â€” ORGEKWO" }],
   }),
   component: AdminUsersPage,
 });
@@ -54,7 +54,7 @@ function AdminUsersPage() {
           aria-label="Search users"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search name or email…"
+          placeholder="Search name or emailâ€¦"
           className="h-10 w-full rounded-[2px] border border-input bg-paper px-3.5 text-sm outline-none focus:border-primary sm:w-64"
         />
       </div>

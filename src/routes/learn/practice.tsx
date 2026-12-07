@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 
 import { Instrument } from "@/components/music/Instrument";
 import { EarTrainingDemo } from "@/components/sections/EarTrainingDemo";
@@ -10,7 +10,7 @@ import {
 
 export const Route = createFileRoute("/learn/practice")({
   head: () => ({
-    meta: [{ title: "Quick Practice · Learner Studio — THEORYLAB" }],
+    meta: [{ title: "Quick Practice Â· Learner Studio â€” ORGEKWO" }],
   }),
   component: LearnerPracticePage,
 });

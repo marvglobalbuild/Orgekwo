@@ -162,7 +162,7 @@ class MIDIProcessingResult(BaseModel):
 
 
 class MusicXMLExportRequest(BaseModel):
-    title: str = "SONORA Transcription"
+    title: str = "ORGEKWO Transcription"
     notes: list[NoteEvent]
     tempo_bpm: float = Field(default=120.0, gt=0.0)
     time_signature: str = "4/4"

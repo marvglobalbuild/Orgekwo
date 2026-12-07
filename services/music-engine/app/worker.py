@@ -38,7 +38,7 @@ logger = get_logger("worker")
 
 def make_worker_id() -> str:
     hostname = socket.gethostname()
-    return f"sonora-worker-{hostname}-{os.getpid()}-{uuid.uuid4().hex[:8]}"
+    return f"orgekwo-worker-{hostname}-{os.getpid()}-{uuid.uuid4().hex[:8]}"
 
 
 def calculate_retry_delay_seconds(attempt: int, base_backoff_seconds: int) -> int:
@@ -360,7 +360,7 @@ async def process_music_job(
     correlation_id: str | None = None,
 ) -> dict[str, Any]:
     """
-    Dedicated ARQ worker task executing a single SONORA music processing job.
+    Dedicated ARQ worker task executing a single ORGEKWO music processing job.
 
     Authoritative state lives in `repository` (Supabase `public.processing_jobs` in production).
     Redis/Valkey provides durable dispatch, retry scheduling, and cooperative cancel signals.
@@ -369,7 +369,7 @@ async def process_music_job(
     repository: JobRepository = ctx["repository"]
     pipeline: ProcessingPipeline = ctx["pipeline"]
     queue: JobQueueBackend = ctx["queue"]
-    worker_id: str = ctx.get("worker_id") or "sonora-worker"
+    worker_id: str = ctx.get("worker_id") or "orgekwo-worker"
 
     attempt = int(ctx.get("job_try", 1) or 1)
     max_tries = settings.music_engine_job_max_retries
@@ -516,7 +516,7 @@ async def startup(ctx: dict[str, Any]) -> None:
     ctx["startup_recovery_summary"] = recovery_summary
 
     logger.info(
-        "SONORA durable music worker started (removed_stale_workspaces=%s, recovered=%s)",
+        "ORGEKWO durable music worker started (removed_stale_workspaces=%s, recovered=%s)",
         removed_workspaces,
         recovery_summary,
         extra={
@@ -528,12 +528,12 @@ async def startup(ctx: dict[str, Any]) -> None:
 
 
 async def shutdown(ctx: dict[str, Any]) -> None:
-    worker_id = ctx.get("worker_id") or "sonora-worker"
+    worker_id = ctx.get("worker_id") or "orgekwo-worker"
     queue: JobQueueBackend | None = ctx.get("queue")
     if queue is not None:
         await queue.close()
     logger.info(
-        "SONORA durable music worker stopped",
+        "ORGEKWO durable music worker stopped",
         extra={"status": "stopped", "worker_id": worker_id},
     )
 

@@ -12,6 +12,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     """Environment-driven settings for the SONORA Music Intelligence Engine."""
+    """Environment-driven settings for the ORGEKWO Audio & Music Processing Engine."""
 
     model_config = SettingsConfigDict(
         env_file=".env",
@@ -21,6 +22,7 @@ class Settings(BaseSettings):
     )
 
     service_name: str = "sonora-music-engine"
+    service_name: str = "orgekwo-music-engine"
     service_version: str = "0.1.0"
     music_engine_env: Literal["development", "staging", "production", "test"] = "development"
     music_engine_host: str = "0.0.0.0"
@@ -40,6 +42,8 @@ class Settings(BaseSettings):
     music_engine_max_concurrent_jobs_per_user: int = Field(default=3, ge=1, le=20)
     music_engine_temp_dir: str = "/tmp/sonora-music-engine"
     music_engine_local_storage_dir: str = "/tmp/sonora-local-storage"
+    music_engine_temp_dir: str = "/tmp/orgekwo-music-engine"
+    music_engine_local_storage_dir: str = "/tmp/orgekwo-local-storage"
 
     # Storage, persistence, and durable queue backends
     music_engine_storage_backend: Literal["local", "supabase"] = "local"
@@ -49,6 +53,7 @@ class Settings(BaseSettings):
     # ARQ + Valkey/Redis durable worker configuration
     music_engine_redis_url: str = ""
     music_engine_arq_queue_name: str = "sonora:music-jobs"
+    music_engine_arq_queue_name: str = "orgekwo:music-jobs"
     music_engine_worker_max_jobs: int = Field(default=4, ge=1, le=64)
     music_engine_job_timeout_seconds: int = Field(default=600, ge=1, le=3600)
     music_engine_job_max_retries: int = Field(default=3, ge=1, le=10)

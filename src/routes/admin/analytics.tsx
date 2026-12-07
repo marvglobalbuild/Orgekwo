@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 
 import {
   MetricStrip,
@@ -10,29 +10,29 @@ import {
 
 export const Route = createFileRoute("/admin/analytics")({
   head: () => ({
-    meta: [{ title: "Analytics · Administration — THEORYLAB" }],
+    meta: [{ title: "Analytics Â· Administration â€” ORGEKWO" }],
   }),
   component: AdminAnalyticsPage,
 });
 
 const DEMO_STAGE_ENGAGEMENT = [
   {
-    stage: "Stage I · Beginner",
+    stage: "Stage I Â· Beginner",
     detail: "Musical alphabet, clefs, note values & simple rhythm",
     completion: 78,
   },
   {
-    stage: "Stage II · Elementary",
+    stage: "Stage II Â· Elementary",
     detail: "Major/minor scales, intervals & key signatures",
     completion: 56,
   },
   {
-    stage: "Stage III · Intermediate",
+    stage: "Stage III Â· Intermediate",
     detail: "Triads, inversions, seventh chords & diatonic harmony",
     completion: 34,
   },
   {
-    stage: "Stage IV · Advanced",
+    stage: "Stage IV Â· Advanced",
     detail: "Secondary dominants, modulation, cadences & counterpoint",
     completion: 18,
   },
@@ -60,7 +60,7 @@ function AdminAnalyticsPage() {
             value: "Unavailable",
             detail: "Requires learner_progress",
           },
-          { label: "Assessment pass rate", value: "Demo · 81%", detail: "Illustrative benchmark" },
+          { label: "Assessment pass rate", value: "Demo Â· 81%", detail: "Illustrative benchmark" },
           { label: "Audio lab sessions", value: "Client-side", detail: "Tone.js playback local" },
         ]}
       />

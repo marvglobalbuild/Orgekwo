@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { Info } from "lucide-react";
 import { useState } from "react";
 
@@ -8,7 +8,7 @@ import { DEMO_LEARNER_ASSESSMENTS } from "@/content/workspaces";
 
 export const Route = createFileRoute("/admin/assessments")({
   head: () => ({
-    meta: [{ title: "Assessments · Administration — THEORYLAB" }],
+    meta: [{ title: "Assessments Â· Administration â€” ORGEKWO" }],
   }),
   component: AdminAssessmentsPage,
 });
@@ -47,11 +47,11 @@ function AdminAssessmentsPage() {
                 <span className="uppercase tracking-[0.14em] text-crimson-deep">
                   {item.levelId}
                 </span>
-                <span aria-hidden>·</span>
+                <span aria-hidden>Â·</span>
                 <span className="tabular-nums">{item.questionCount} items</span>
-                <span aria-hidden>·</span>
+                <span aria-hidden>Â·</span>
                 <span className="tabular-nums">{item.durationMinutes} min</span>
-                <span aria-hidden>·</span>
+                <span aria-hidden>Â·</span>
                 <span>{item.statusLabel}</span>
               </div>
               <h2 className="type-display-md mt-1.5 text-foreground">{item.title}</h2>

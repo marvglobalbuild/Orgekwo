@@ -48,8 +48,8 @@ async function testRouteHydration(path: string, clientReducedMotion = false) {
       removeListener: () => {},
       addEventListener: () => {},
       removeEventListener: () => {},
-      dispatchEvent: () => {},
-    })) as typeof window.matchMedia;
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
 
     const serverHistory = createMemoryHistory({ initialEntries: [path] });
     const serverQueryClient = new QueryClient();
@@ -75,8 +75,8 @@ async function testRouteHydration(path: string, clientReducedMotion = false) {
       removeListener: () => {},
       addEventListener: () => {},
       removeEventListener: () => {},
-      dispatchEvent: () => {},
-    })) as typeof window.matchMedia;
+      dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
 
     const clientHistory = createMemoryHistory({ initialEntries: [path] });
     const clientQueryClient = new QueryClient();
@@ -115,7 +115,7 @@ async function testRouteHydration(path: string, clientReducedMotion = false) {
 describe("SSR hydration parity", () => {
   it("hydrates / without mismatch (normal motion)", async () => {
     const { serverHtml, errors } = await testRouteHydration("/", false);
-    expect(serverHtml).toContain("THEORY");
+    expect(serverHtml).toContain("ORGEKWO");
     expect(errors).toEqual([]);
   });
 

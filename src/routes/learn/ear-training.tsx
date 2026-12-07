@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import {
   BookOpen,
   Compass,
@@ -26,7 +26,7 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/learn/ear-training")({
   head: () => ({
-    meta: [{ title: "Ear Training Studio · Interactive Labs — THEORYLAB" }],
+    meta: [{ title: "Ear Training Studio Â· Interactive Labs â€” ORGEKWO" }],
   }),
   component: LearnerEarTrainingPage,
 });
@@ -80,20 +80,20 @@ function LearnerEarTrainingPage() {
   return (
     <div className="space-y-8 pb-12">
       <PreviewNotice
-        title="Interactive Music Labs · Module 6: Ear Training Studio"
+        title="Interactive Music Labs Â· Module 6: Ear Training Studio"
         message="Aural perception training, interval identification, chord quality discrimination, interactive melodic dictation, and harmonic listening drills are active."
       />
 
       <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
         <PageHeader
-          eyebrow="Interactive Music Labs · Module 6"
+          eyebrow="Interactive Music Labs Â· Module 6"
           title="Ear Training Studio"
           description="Cultivate academic relative pitch through structured listening exercises: pitch discrimination, all 13 intervals, chord qualities, melodic dictation, and cadential harmony."
         />
 
         <div className="flex items-center gap-2 rounded border border-border bg-paper px-3 py-1.5 text-xs text-muted-foreground shrink-0">
           <Headphones className="size-3.5 text-crimson-deep" />
-          <span>Interactive Audio · Virtual Piano Input · Academic Dictation Engine</span>
+          <span>Interactive Audio Â· Virtual Piano Input Â· Academic Dictation Engine</span>
         </div>
       </div>
 

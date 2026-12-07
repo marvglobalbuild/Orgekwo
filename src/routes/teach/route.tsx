@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
+﻿import { createFileRoute, Outlet, useRouterState } from "@tanstack/react-router";
 import {
   BarChart3,
   BookMarked,
@@ -36,7 +36,7 @@ const TITLES: Record<string, string> = {
 export const Route = createFileRoute("/teach")({
   head: () => ({
     meta: [
-      { title: "Lecturer Workspace — THEORYLAB" },
+      { title: "Lecturer Workspace â€” ORGEKWO" },
       {
         name: "description",
         content: "Manage classes, students, assignments, teaching resources and class performance.",

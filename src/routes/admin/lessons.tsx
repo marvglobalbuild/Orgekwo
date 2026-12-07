@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+﻿import { createFileRoute } from "@tanstack/react-router";
 import { Info } from "lucide-react";
 import { useState } from "react";
 
@@ -8,7 +8,7 @@ import { LEARNING_LEVELS, type LevelId } from "@/content/learning-paths";
 
 export const Route = createFileRoute("/admin/lessons")({
   head: () => ({
-    meta: [{ title: "Lessons · Administration — THEORYLAB" }],
+    meta: [{ title: "Lessons Â· Administration â€” ORGEKWO" }],
   }),
   component: AdminLessonsPage,
 });
@@ -50,10 +50,10 @@ function AdminLessonsPage() {
         onChange={setStageFilter}
         options={[
           { id: "all", label: "All stages" },
-          { id: "beginner", label: "I · Beginner" },
-          { id: "elementary", label: "II · Elementary" },
-          { id: "intermediate", label: "III · Intermediate" },
-          { id: "advanced", label: "IV · Advanced" },
+          { id: "beginner", label: "I Â· Beginner" },
+          { id: "elementary", label: "II Â· Elementary" },
+          { id: "intermediate", label: "III Â· Intermediate" },
+          { id: "advanced", label: "IV Â· Advanced" },
         ]}
       />
 
@@ -76,9 +76,9 @@ function AdminLessonsPage() {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <span className="tabular-nums font-medium text-crimson-deep">{row.code}</span>
-                <span aria-hidden>·</span>
+                <span aria-hidden>Â·</span>
                 <span>{row.stageName}</span>
-                <span aria-hidden>·</span>
+                <span aria-hidden>Â·</span>
                 <span>Canonical syllabus</span>
               </div>
               <h2 className="mt-1 font-display text-xl text-foreground">{row.title}</h2>

@@ -160,11 +160,11 @@ def _apply_constant_power_pan(stereo: np.ndarray, pan: float) -> np.ndarray:
     return out
 
 
-class SonoraAudioMixerAndMaster(MixingAndRenderingInterface):
+class OrgekwoAudioMixerAndMaster(MixingAndRenderingInterface):
     """
-    Phase 5.2 Run 3 non-destructive vocal + accompaniment mixing, adaptive vocal
-    balance, ITU-R BS.1770-4 loudness normalization (pyloudnorm), 4x oversampled
-    true-peak protection, and validated WAV/FLAC/MP3 export engine.
+    ORGEKWO shared non-destructive multi-track mixing, ITU-R BS.1770-4 loudness
+    normalization (pyloudnorm), 4x oversampled true-peak protection, and
+    validated WAV/FLAC/MP3 export engine.
     """
 
     def __init__(

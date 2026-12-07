@@ -4,6 +4,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -93,14 +94,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "THEORYLAB — Interactive classical music theory" },
+      { title: "ORGEKWO — Interactive music theory & practice" },
       {
         name: "description",
         content:
-          "An interactive learning environment that makes classical music theory easier to understand, practise and master.",
+          "An interactive learning studio that makes music theory, harmony, composition and musicianship easier to understand, practise and master.",
       },
-      { name: "theme-color", content: "#FFFFFF" },
-      { property: "og:site_name", content: "THEORYLAB" },
+      { name: "theme-color", content: "#0F1B33" },
+      { property: "og:site_name", content: "ORGEKWO" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -110,11 +111,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-      { rel: "preconnect", href: "https://fonts.googleapis.com" },
-      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
       {
-        rel: "stylesheet",
-        href: "https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..700&family=Manrope:wght@400;500;600;700&display=swap",
+        rel: "preload",
+        as: "font",
+        href: "/fonts/manrope-latin.woff2",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
+      },
+      {
+        rel: "preload",
+        as: "font",
+        href: "/fonts/bodoni-moda-latin.woff2",
+        type: "font/woff2",
+        crossOrigin: "anonymous",
       },
     ],
   }),
@@ -140,10 +149,11 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
+      <AuthProvider pathname={pathname}>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <MotionConfig reducedMotion="user">
           <Outlet />

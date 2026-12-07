@@ -10,9 +10,9 @@ import { authService } from "@/services";
 export const Route = createFileRoute("/forgot-password")({
   head: () => ({
     meta: [
-      { title: "Password recovery — THEORYLAB" },
-      { name: "description", content: "Request a THEORYLAB password reset link." },
-      { property: "og:title", content: "Password recovery — THEORYLAB" },
+      { title: "Password recovery — ORGEKWO" },
+      { name: "description", content: "Request an ORGEKWO password reset link." },
+      { property: "og:title", content: "Password recovery — ORGEKWO" },
       { property: "og:type", content: "website" },
       { name: "robots", content: "noindex" },
     ],
@@ -61,7 +61,7 @@ function ForgotPasswordPage() {
     <AuthShell
       eyebrow="Account recovery"
       title="Reset your password."
-      intro="Enter the email address associated with your THEORYLAB account and we will send password recovery instructions."
+      intro="Enter the email address associated with your ORGEKWO account and we will send password recovery instructions."
       asideNote="Password recovery tokens are issued securely by Supabase Auth and redirect back to your password reset page."
     >
       <h2 className="type-display-md text-foreground">Password recovery</h2>

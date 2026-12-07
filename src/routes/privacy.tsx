@@ -5,10 +5,10 @@ import { TextPage } from "@/components/layout/TextPage";
 export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
-      { title: "Privacy policy — THEORYLAB" },
-      { name: "description", content: "How the THEORYLAB preview handles your information." },
-      { property: "og:title", content: "Privacy policy — THEORYLAB" },
-      { property: "og:description", content: "How the THEORYLAB preview handles your information." },
+      { title: "Privacy policy — ORGEKWO" },
+      { name: "description", content: "How the ORGEKWO preview handles your information." },
+      { property: "og:title", content: "Privacy policy — ORGEKWO" },
+      { property: "og:description", content: "How the ORGEKWO preview handles your information." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -28,8 +28,8 @@ export const Route = createFileRoute("/privacy")({
       <section>
         <h2>Third-party resources</h2>
         <p>
-          Fonts are loaded from Google Fonts. When you first play the piano, piano recordings are downloaded from
-          the Tone.js sample library. These services receive standard request information such as your IP address.
+          Typography assets are served directly with the application. When you first play the piano, piano recordings are downloaded from
+          the Tone.js sample library, which receives standard request information such as your IP address.
         </p>
       </section>
     </TextPage>

@@ -16,8 +16,8 @@ export const NAV_LINKS = [
 ] as const;
 
 export const BRAND = {
-  name: "THEORYLAB",
+  name: "ORGEKWO",
   tagline: "Understand Music. Read Music. Hear Music. Create Music.",
   description:
-    "An interactive learning environment that makes classical music theory easier to understand, practise and master.",
+    "An interactive music education and practice studio for notation, harmony, ear training, composition, conducting and academic assessment.",
 };
