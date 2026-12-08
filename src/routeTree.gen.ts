@@ -31,7 +31,6 @@ import { Route as AdminLessonsRouteImport } from './routes/admin/lessons'
 import { Route as AdminSettingsRouteImport } from './routes/admin/settings'
 import { Route as AdminUsersRouteImport } from './routes/admin/users'
 import { Route as LearnIndexRouteImport } from './routes/learn/index'
-import { Route as LearnAssessmentsRouteImport } from './routes/learn/assessments'
 import { Route as LearnCoursesRouteImport } from './routes/learn/courses'
 import { Route as LearnEarTrainingRouteImport } from './routes/learn/ear-training'
 import { Route as LearnHarmonyRouteImport } from './routes/learn/harmony'
@@ -49,6 +48,8 @@ import { Route as TeachClassesRouteImport } from './routes/teach/classes'
 import { Route as TeachPerformanceRouteImport } from './routes/teach/performance'
 import { Route as TeachResourcesRouteImport } from './routes/teach/resources'
 import { Route as TeachStudentsRouteImport } from './routes/teach/students'
+import { Route as LearnAssessmentsIndexRouteImport } from './routes/learn/assessments/index'
+import { Route as LearnAssessmentsAssessmentIdRouteImport } from './routes/learn/assessments/$assessmentId'
 import { Route as LearnLessonsLessonSlugRouteImport } from './routes/learn/lessons/$lessonSlug'
 
 const IndexRoute = IndexRouteImport.update({
@@ -161,11 +162,6 @@ const LearnIndexRoute = LearnIndexRouteImport.update({
   path: '/',
   getParentRoute: () => LearnRouteRoute,
 } as any)
-const LearnAssessmentsRoute = LearnAssessmentsRouteImport.update({
-  id: '/assessments',
-  path: '/assessments',
-  getParentRoute: () => LearnRouteRoute,
-} as any)
 const LearnCoursesRoute = LearnCoursesRouteImport.update({
   id: '/courses',
   path: '/courses',
@@ -251,6 +247,17 @@ const TeachStudentsRoute = TeachStudentsRouteImport.update({
   path: '/students',
   getParentRoute: () => TeachRouteRoute,
 } as any)
+const LearnAssessmentsIndexRoute = LearnAssessmentsIndexRouteImport.update({
+  id: '/assessments/',
+  path: '/assessments/',
+  getParentRoute: () => LearnRouteRoute,
+} as any)
+const LearnAssessmentsAssessmentIdRoute =
+  LearnAssessmentsAssessmentIdRouteImport.update({
+    id: '/assessments/$assessmentId',
+    path: '/assessments/$assessmentId',
+    getParentRoute: () => LearnRouteRoute,
+  } as any)
 const LearnLessonsLessonSlugRoute = LearnLessonsLessonSlugRouteImport.update({
   id: '/lessons/$lessonSlug',
   path: '/lessons/$lessonSlug',
@@ -278,7 +285,6 @@ export interface FileRoutesByFullPath {
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
-  '/learn/assessments': typeof LearnAssessmentsRoute
   '/learn/courses': typeof LearnCoursesRoute
   '/learn/ear-training': typeof LearnEarTrainingRoute
   '/learn/harmony': typeof LearnHarmonyRoute
@@ -298,7 +304,9 @@ export interface FileRoutesByFullPath {
   '/admin/': typeof AdminIndexRoute
   '/learn/': typeof LearnIndexRoute
   '/teach/': typeof TeachIndexRoute
+  '/learn/assessments/$assessmentId': typeof LearnAssessmentsAssessmentIdRoute
   '/learn/lessons/$lessonSlug': typeof LearnLessonsLessonSlugRoute
+  '/learn/assessments/': typeof LearnAssessmentsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -318,7 +326,6 @@ export interface FileRoutesByTo {
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
-  '/learn/assessments': typeof LearnAssessmentsRoute
   '/learn/courses': typeof LearnCoursesRoute
   '/learn/ear-training': typeof LearnEarTrainingRoute
   '/learn/harmony': typeof LearnHarmonyRoute
@@ -338,7 +345,9 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminIndexRoute
   '/learn': typeof LearnIndexRoute
   '/teach': typeof TeachIndexRoute
+  '/learn/assessments/$assessmentId': typeof LearnAssessmentsAssessmentIdRoute
   '/learn/lessons/$lessonSlug': typeof LearnLessonsLessonSlugRoute
+  '/learn/assessments': typeof LearnAssessmentsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -362,7 +371,6 @@ export interface FileRoutesById {
   '/admin/lessons': typeof AdminLessonsRoute
   '/admin/settings': typeof AdminSettingsRoute
   '/admin/users': typeof AdminUsersRoute
-  '/learn/assessments': typeof LearnAssessmentsRoute
   '/learn/courses': typeof LearnCoursesRoute
   '/learn/ear-training': typeof LearnEarTrainingRoute
   '/learn/harmony': typeof LearnHarmonyRoute
@@ -382,7 +390,9 @@ export interface FileRoutesById {
   '/admin/': typeof AdminIndexRoute
   '/learn/': typeof LearnIndexRoute
   '/teach/': typeof TeachIndexRoute
+  '/learn/assessments/$assessmentId': typeof LearnAssessmentsAssessmentIdRoute
   '/learn/lessons/$lessonSlug': typeof LearnLessonsLessonSlugRoute
+  '/learn/assessments/': typeof LearnAssessmentsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -407,7 +417,6 @@ export interface FileRouteTypes {
     | '/admin/lessons'
     | '/admin/settings'
     | '/admin/users'
-    | '/learn/assessments'
     | '/learn/courses'
     | '/learn/ear-training'
     | '/learn/harmony'
@@ -427,7 +436,9 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/learn/'
     | '/teach/'
+    | '/learn/assessments/$assessmentId'
     | '/learn/lessons/$lessonSlug'
+    | '/learn/assessments/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -447,7 +458,6 @@ export interface FileRouteTypes {
     | '/admin/lessons'
     | '/admin/settings'
     | '/admin/users'
-    | '/learn/assessments'
     | '/learn/courses'
     | '/learn/ear-training'
     | '/learn/harmony'
@@ -467,7 +477,9 @@ export interface FileRouteTypes {
     | '/admin'
     | '/learn'
     | '/teach'
+    | '/learn/assessments/$assessmentId'
     | '/learn/lessons/$lessonSlug'
+    | '/learn/assessments'
   id:
     | '__root__'
     | '/'
@@ -490,7 +502,6 @@ export interface FileRouteTypes {
     | '/admin/lessons'
     | '/admin/settings'
     | '/admin/users'
-    | '/learn/assessments'
     | '/learn/courses'
     | '/learn/ear-training'
     | '/learn/harmony'
@@ -510,7 +521,9 @@ export interface FileRouteTypes {
     | '/admin/'
     | '/learn/'
     | '/teach/'
+    | '/learn/assessments/$assessmentId'
     | '/learn/lessons/$lessonSlug'
+    | '/learn/assessments/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -685,13 +698,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LearnIndexRouteImport
       parentRoute: typeof LearnRouteRoute
     }
-    '/learn/assessments': {
-      id: '/learn/assessments'
-      path: '/assessments'
-      fullPath: '/learn/assessments'
-      preLoaderRoute: typeof LearnAssessmentsRouteImport
-      parentRoute: typeof LearnRouteRoute
-    }
     '/learn/courses': {
       id: '/learn/courses'
       path: '/courses'
@@ -811,6 +817,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TeachStudentsRouteImport
       parentRoute: typeof TeachRouteRoute
     }
+    '/learn/assessments/': {
+      id: '/learn/assessments/'
+      path: '/assessments'
+      fullPath: '/learn/assessments/'
+      preLoaderRoute: typeof LearnAssessmentsIndexRouteImport
+      parentRoute: typeof LearnRouteRoute
+    }
+    '/learn/assessments/$assessmentId': {
+      id: '/learn/assessments/$assessmentId'
+      path: '/assessments/$assessmentId'
+      fullPath: '/learn/assessments/$assessmentId'
+      preLoaderRoute: typeof LearnAssessmentsAssessmentIdRouteImport
+      parentRoute: typeof LearnRouteRoute
+    }
     '/learn/lessons/$lessonSlug': {
       id: '/learn/lessons/$lessonSlug'
       path: '/lessons/$lessonSlug'
@@ -848,7 +868,6 @@ const AdminRouteRouteWithChildren = AdminRouteRoute._addFileChildren(
 )
 
 interface LearnRouteRouteChildren {
-  LearnAssessmentsRoute: typeof LearnAssessmentsRoute
   LearnCoursesRoute: typeof LearnCoursesRoute
   LearnEarTrainingRoute: typeof LearnEarTrainingRoute
   LearnHarmonyRoute: typeof LearnHarmonyRoute
@@ -860,11 +879,12 @@ interface LearnRouteRouteChildren {
   LearnRhythmRoute: typeof LearnRhythmRoute
   LearnScalesIntervalsRoute: typeof LearnScalesIntervalsRoute
   LearnIndexRoute: typeof LearnIndexRoute
+  LearnAssessmentsAssessmentIdRoute: typeof LearnAssessmentsAssessmentIdRoute
   LearnLessonsLessonSlugRoute: typeof LearnLessonsLessonSlugRoute
+  LearnAssessmentsIndexRoute: typeof LearnAssessmentsIndexRoute
 }
 
 const LearnRouteRouteChildren: LearnRouteRouteChildren = {
-  LearnAssessmentsRoute: LearnAssessmentsRoute,
   LearnCoursesRoute: LearnCoursesRoute,
   LearnEarTrainingRoute: LearnEarTrainingRoute,
   LearnHarmonyRoute: LearnHarmonyRoute,
@@ -876,7 +896,9 @@ const LearnRouteRouteChildren: LearnRouteRouteChildren = {
   LearnRhythmRoute: LearnRhythmRoute,
   LearnScalesIntervalsRoute: LearnScalesIntervalsRoute,
   LearnIndexRoute: LearnIndexRoute,
+  LearnAssessmentsAssessmentIdRoute: LearnAssessmentsAssessmentIdRoute,
   LearnLessonsLessonSlugRoute: LearnLessonsLessonSlugRoute,
+  LearnAssessmentsIndexRoute: LearnAssessmentsIndexRoute,
 }
 
 const LearnRouteRouteWithChildren = LearnRouteRoute._addFileChildren(

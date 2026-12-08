@@ -7,11 +7,11 @@ export {
   supabaseProfileService as profileService,
 } from "./supabase-auth";
 export { supabaseAcademyService as academyService } from "./supabase-academy";
+export { supabaseAssessmentService as assessmentService } from "./supabase-assessments";
 export { audioEngineService, createAudioEngineService } from "./audio-engine";
 export {
   previewProgressService as progressService,
   previewCourseService as courseService,
-  previewAssessmentService as assessmentService,
   previewWorkspaceService as workspaceService,
 } from "./preview";
 export type * from "./contracts";

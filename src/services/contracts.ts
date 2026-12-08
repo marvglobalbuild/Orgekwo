@@ -8,6 +8,12 @@
  */
 import type { AcademyLessonContent, AcademyLevel } from "@/content/academy/types";
 import type { LearningLevel, LevelId } from "@/content/learning-paths";
+import type {
+  AssessmentResponsePayload,
+  MarkingMode,
+  QuestionGradingConfig,
+  StudioQuestionType,
+} from "@/lib/music/assessment-grading";
 
 /** Returned by every preview implementation when live persistence/auth is not yet active. */
 export interface Unavailable {
@@ -134,6 +140,389 @@ export interface AssessmentService {
     levelId: LevelId,
     answers: Record<string, string>,
   ): Promise<ServiceResult<{ score: number }>>;
+}
+
+export type FeedbackReleasePolicy =
+  "strict_after_close_and_attempts" | "immediate_scores_only" | "manual_release";
+
+export type StudioContentStatus = "draft" | "published" | "archived";
+
+export type StudioAttemptStatus = "in_progress" | "submitted" | "graded" | "expired";
+
+export type ManualMarkingStatus = "not_applicable" | "pending" | "draft" | "finalized";
+
+export interface QuestionNotationSpec {
+  clef?: "treble" | "bass" | "alto" | "tenor" | undefined;
+  keySignature?: string | undefined;
+  timeSignature?: string | undefined;
+  chords?: string[][] | undefined;
+  label?: string | undefined;
+}
+
+export interface QuestionAudioStepSpec {
+  notes: string[];
+  durationSeconds?: number | undefined;
+  label?: string | undefined;
+}
+
+export interface QuestionAudioSpec {
+  steps?: QuestionAudioStepSpec[] | undefined;
+  tempoBpm?: number | undefined;
+  storageBucket?: string | undefined;
+  storageObjectPath?: string | undefined;
+  mimeType?: string | undefined;
+}
+
+export interface QuestionOptionRecord {
+  id: string;
+  questionId: string;
+  optionLabel: string;
+  optionValue: string;
+  notationData: QuestionNotationSpec | null;
+  sortOrder: number;
+}
+
+export interface QuestionAnswerKeyRecord {
+  correctOptionId: string | null;
+  acceptedAnswers: unknown[];
+  rubric: string | null;
+  explanation: string | null;
+}
+
+export interface QuestionRecord {
+  id: string;
+  prompt: string;
+  questionType: StudioQuestionType;
+  level: LevelId;
+  topic: string;
+  notationData: QuestionNotationSpec | null;
+  audioData: QuestionAudioSpec | null;
+  points: number;
+  sortOrder: number;
+  status: StudioContentStatus;
+  markingMode: MarkingMode;
+  partialCreditEnabled: boolean;
+  gradingConfig: QuestionGradingConfig;
+  gradingInstructions: string | null;
+  isPlatformApproved: boolean;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+  options: QuestionOptionRecord[];
+  answerKey?: QuestionAnswerKeyRecord | undefined;
+}
+
+export interface SaveQuestionOptionInput {
+  id?: string | undefined;
+  optionLabel: string;
+  optionValue: string;
+  notationData?: QuestionNotationSpec | null | undefined;
+  sortOrder: number;
+}
+
+export interface SaveQuestionInput {
+  id?: string | undefined;
+  prompt: string;
+  questionType: StudioQuestionType;
+  level: LevelId;
+  topic: string;
+  notationData?: QuestionNotationSpec | null | undefined;
+  audioData?: QuestionAudioSpec | null | undefined;
+  points: number;
+  status?: StudioContentStatus | undefined;
+  markingMode: MarkingMode;
+  partialCreditEnabled: boolean;
+  gradingConfig: QuestionGradingConfig;
+  gradingInstructions?: string | null | undefined;
+  options: SaveQuestionOptionInput[];
+  correctOptionIndex?: number | null | undefined;
+  correctOptionIndexes?: number[] | undefined;
+  acceptedAnswers: unknown[];
+  rubric?: string | null | undefined;
+  explanation?: string | null | undefined;
+}
+
+export interface EducatorClassOption {
+  id: string;
+  name: string;
+  code: string;
+  level: LevelId;
+}
+
+export interface AssessmentSummaryRecord {
+  id: string;
+  courseId: string | null;
+  classId: string | null;
+  className?: string | null | undefined;
+  createdBy: string | null;
+  title: string;
+  description: string;
+  instructions: string;
+  learningObjectives: string[];
+  level: LevelId;
+  durationMinutes: number | null;
+  maxAttempts: number | null;
+  passScorePercent: number;
+  availableFrom: string | null;
+  dueAt: string | null;
+  randomizeQuestions: boolean;
+  shuffleOptions: boolean;
+  feedbackReleasePolicy: FeedbackReleasePolicy;
+  adminExplanationsReleased: boolean;
+  status: StudioContentStatus;
+  questionCount?: number | undefined;
+  totalPoints?: number | undefined;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AssessmentQuestionItem {
+  id: string;
+  assessmentId: string;
+  questionId: string;
+  sortOrder: number;
+  points: number;
+  question: QuestionRecord;
+}
+
+export interface AssessmentDetailRecord extends AssessmentSummaryRecord {
+  questions: AssessmentQuestionItem[];
+}
+
+export interface SaveAssessmentInput {
+  id?: string | undefined;
+  classId: string | null;
+  courseId?: string | null | undefined;
+  title: string;
+  description: string;
+  instructions: string;
+  learningObjectives: string[];
+  level: LevelId;
+  durationMinutes: number | null;
+  maxAttempts: number | null;
+  passScorePercent: number;
+  availableFrom: string | null;
+  dueAt: string | null;
+  randomizeQuestions: boolean;
+  shuffleOptions: boolean;
+  feedbackReleasePolicy: FeedbackReleasePolicy;
+  items: Array<{
+    questionId: string;
+    points: number;
+    sortOrder: number;
+  }>;
+}
+
+export interface AssessmentAttemptSummary {
+  id: string;
+  assessmentId: string;
+  assessmentTitle?: string | undefined;
+  assessmentLevel?: LevelId | undefined;
+  userId: string;
+  studentName?: string | null | undefined;
+  attemptNumber: number;
+  status: StudioAttemptStatus;
+  startedAt: string;
+  submittedAt: string | null;
+  gradedAt: string | null;
+  expiresAt: string | null;
+  lastSavedAt: string | null;
+  manualReviewRequired: boolean;
+  scorePoints: number | null;
+  maxPoints: number | null;
+  scorePercent: number | null;
+  passScorePercentSnapshot: number | null;
+  passed: boolean | null;
+  regradedAt: string | null;
+  regradeReason: string | null;
+}
+
+export interface ActiveAttemptQuestionItem {
+  assessmentQuestionId: string;
+  questionId: string;
+  sortOrder: number;
+  points: number;
+  prompt: string;
+  questionType: StudioQuestionType;
+  topic: string;
+  notationData: QuestionNotationSpec | null;
+  audioData: QuestionAudioSpec | null;
+  markingMode: MarkingMode;
+  partialCreditEnabled: boolean;
+  gradingConfig: QuestionGradingConfig;
+  options: QuestionOptionRecord[];
+  selectedOptionId: string | null;
+  responsePayload: AssessmentResponsePayload | null;
+  isFlagged: boolean;
+  answeredAt: string | null;
+}
+
+export interface ActiveAttemptBundle {
+  attempt: AssessmentAttemptSummary & { remainingSeconds: number | null };
+  assessment: {
+    id: string;
+    title: string;
+    description: string;
+    instructions: string;
+    learningObjectives: string[];
+    level: LevelId;
+    durationMinutes: number | null;
+    maxAttempts: number | null;
+    passScorePercent: number;
+    dueAt: string | null;
+  };
+  questions: ActiveAttemptQuestionItem[];
+}
+
+export interface AttemptReviewItem extends ActiveAttemptQuestionItem {
+  responseId: string | null;
+  isCorrect: boolean | null;
+  pointsAwarded: number | null;
+  manualStatus: ManualMarkingStatus;
+  graderFeedback: string | null;
+  gradingRuleVersion: string | null;
+  rubric: string | null;
+  explanation: string | null;
+  correctOptionId: string | null;
+  acceptedAnswers: unknown[];
+}
+
+export interface AttemptReviewBundle {
+  attempt: AssessmentAttemptSummary;
+  assessment: {
+    id: string;
+    title: string;
+    classId: string | null;
+    dueAt: string | null;
+    maxAttempts: number | null;
+    adminExplanationsReleased: boolean;
+  };
+  explanationsReleased: boolean;
+  items: AttemptReviewItem[];
+}
+
+export interface AssessmentAnalyticsBundle {
+  summary: {
+    assessmentId: string;
+    title: string;
+    totalAttempts: number;
+    uniqueParticipants: number;
+    completedAttempts: number;
+    gradedAttempts: number;
+    pendingManualAttempts: number;
+    averageScorePercent: number | null;
+    minScorePercent: number | null;
+    maxScorePercent: number | null;
+    passRatePercent: number | null;
+  };
+  questionBreakdown: Array<{
+    questionId: string;
+    prompt: string;
+    topic: string;
+    questionType: StudioQuestionType;
+    totalSeen: number;
+    unansweredCount: number;
+    correctCount: number;
+    averageAwardedPercent: number | null;
+  }>;
+  topicBreakdown: Array<{
+    topic: string;
+    responses: number;
+    averageAwardedPercent: number | null;
+  }>;
+}
+
+export interface GradingAuditEntry {
+  id: string;
+  attemptId: string;
+  responseId: string | null;
+  eventType: "auto_grade" | "manual_draft" | "manual_finalize" | "regrade" | "explanation_release";
+  actorId: string | null;
+  actorRole: string;
+  previousPoints: number | null;
+  newPoints: number | null;
+  previousStatus: string | null;
+  newStatus: string | null;
+  gradingRuleVersion: string | null;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface AssessmentStudioService extends AssessmentService {
+  // Question Bank & Authoring
+  listQuestions(filters?: {
+    level?: LevelId | undefined;
+    topic?: string | undefined;
+    questionType?: StudioQuestionType | undefined;
+    status?: StudioContentStatus | undefined;
+  }): Promise<ServiceResult<QuestionRecord[]>>;
+  saveQuestion(input: SaveQuestionInput): Promise<ServiceResult<QuestionRecord>>;
+  deleteQuestion(questionId: string): Promise<ServiceResult<void>>;
+  setQuestionStatus(
+    questionId: string,
+    status: StudioContentStatus,
+  ): Promise<ServiceResult<QuestionRecord>>;
+  setQuestionPlatformApproval(
+    questionId: string,
+    approved: boolean,
+  ): Promise<ServiceResult<QuestionRecord>>;
+
+  // Assessments Management & Discovery
+  listAccessibleAssessments(): Promise<ServiceResult<AssessmentSummaryRecord[]>>;
+  listManagedAssessments(): Promise<ServiceResult<AssessmentSummaryRecord[]>>;
+  getAssessmentDetail(assessmentId: string): Promise<ServiceResult<AssessmentDetailRecord>>;
+  saveAssessment(input: SaveAssessmentInput): Promise<ServiceResult<AssessmentDetailRecord>>;
+  setAssessmentStatus(
+    assessmentId: string,
+    status: StudioContentStatus,
+  ): Promise<ServiceResult<AssessmentSummaryRecord>>;
+  toggleAssessmentExplanationRelease(
+    assessmentId: string,
+    released: boolean,
+  ): Promise<ServiceResult<AssessmentSummaryRecord>>;
+  listEducatorClasses(): Promise<ServiceResult<EducatorClassOption[]>>;
+
+  // Audio Attachment Storage Helper
+  resolveListeningAudioUrl(audio: QuestionAudioSpec | null): Promise<ServiceResult<string | null>>;
+  uploadListeningAudio(
+    userId: string,
+    file: File,
+  ): Promise<ServiceResult<{ storageBucket: string; storageObjectPath: string; mimeType: string }>>;
+
+  // Learner Examination Lifecycle
+  startAttempt(assessmentId: string): Promise<ServiceResult<AssessmentAttemptSummary>>;
+  getActiveAttemptBundle(attemptId: string): Promise<ServiceResult<ActiveAttemptBundle>>;
+  saveResponse(input: {
+    attemptId: string;
+    assessmentQuestionId: string;
+    selectedOptionId?: string | null | undefined;
+    responsePayload?: AssessmentResponsePayload | null | undefined;
+    isFlagged?: boolean | undefined;
+  }): Promise<ServiceResult<{ answeredAt: string }>>;
+  submitAttempt(attemptId: string): Promise<ServiceResult<AssessmentAttemptSummary>>;
+  listMyAttempts(
+    assessmentId?: string | undefined,
+  ): Promise<ServiceResult<AssessmentAttemptSummary[]>>;
+  getAttemptReview(attemptId: string): Promise<ServiceResult<AttemptReviewBundle>>;
+
+  // Educator Manual Marking, Regrading & Analytics
+  listAttemptsForAssessment(
+    assessmentId: string,
+  ): Promise<ServiceResult<AssessmentAttemptSummary[]>>;
+  listPendingManualAttempts(): Promise<ServiceResult<AssessmentAttemptSummary[]>>;
+  manualGradeResponse(input: {
+    responseId: string;
+    pointsAwarded: number;
+    isCorrect?: boolean | null | undefined;
+    graderFeedback?: string | null | undefined;
+    finalize: boolean;
+  }): Promise<ServiceResult<{ manualStatus: ManualMarkingStatus; pointsAwarded: number }>>;
+  regradeAttempt(
+    attemptId: string,
+    reason?: string | undefined,
+  ): Promise<ServiceResult<AssessmentAttemptSummary>>;
+  getAssessmentAnalytics(assessmentId: string): Promise<ServiceResult<AssessmentAnalyticsBundle>>;
+  listAttemptAuditLog(attemptId: string): Promise<ServiceResult<GradingAuditEntry[]>>;
 }
 
 export interface LearnerCourseSummary {
@@ -726,10 +1115,7 @@ export interface AudioEngineService {
   createJob(request: CreateMusicJobRequest): Promise<AudioEngineResult<MusicProcessingJob>>;
   listJobs(limit?: number): Promise<AudioEngineResult<MusicProcessingJob[]>>;
   getJob(jobId: string): Promise<AudioEngineResult<MusicProcessingJob>>;
-  cancelJob(
-    jobId: string,
-    reason?: string,
-  ): Promise<AudioEngineResult<CancelMusicJobResponse>>;
+  cancelJob(jobId: string, reason?: string): Promise<AudioEngineResult<CancelMusicJobResponse>>;
   getArtifactSignedUrl(
     jobId: string,
     objectPath: string,

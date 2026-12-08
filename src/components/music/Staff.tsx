@@ -4,20 +4,7 @@ import { cn } from "@/lib/utils";
 import { displayNote, parseNote, toVexKey } from "@/lib/music/theory";
 
 export type StaffDuration =
-  | "16"
-  | "8"
-  | "q"
-  | "h"
-  | "w"
-  | "16d"
-  | "8d"
-  | "qd"
-  | "hd"
-  | "16r"
-  | "8r"
-  | "qr"
-  | "hr"
-  | "wr";
+  "16" | "8" | "q" | "h" | "w" | "16d" | "8d" | "qd" | "hd" | "16r" | "8r" | "qr" | "hr" | "wr";
 
 export type StaffClef = "treble" | "bass" | "alto" | "tenor";
 
@@ -276,9 +263,11 @@ export function Staff({
   }, [signature, selectedIndex, width, height]);
 
   return (
-    <div className={cn("relative", className)} role="img" aria-label={label}>
+    <div className={cn("relative", className)} role={onSelect ? "group" : "img"} aria-label={label}>
       <div
         ref={hostRef}
+        role={onSelect ? "img" : undefined}
+        aria-label={onSelect ? label : undefined}
         className="staff-svg text-foreground"
         style={{ minHeight: height * 0.6 }}
       />
