@@ -71,6 +71,8 @@ export function ExamBuilderPanel({
   const [passScorePercent, setPassScorePercent] = useState("70");
   const [availableFrom, setAvailableFrom] = useState("");
   const [dueAt, setDueAt] = useState("");
+  const [originalDueAt, setOriginalDueAt] = useState<string | null>(null);
+  const [deadlineOverrideReason, setDeadlineOverrideReason] = useState("");
   const [randomizeQuestions, setRandomizeQuestions] = useState(false);
   const [shuffleOptions, setShuffleOptions] = useState(true);
   const [feedbackPolicy, setFeedbackPolicy] = useState<FeedbackReleasePolicy>(
@@ -120,6 +122,8 @@ export function ExamBuilderPanel({
     setPassScorePercent("70");
     setAvailableFrom("");
     setDueAt("");
+    setOriginalDueAt(null);
+    setDeadlineOverrideReason("");
     setRandomizeQuestions(false);
     setShuffleOptions(true);
     setFeedbackPolicy("strict_after_close_and_attempts");
@@ -147,6 +151,8 @@ export function ExamBuilderPanel({
     setPassScorePercent(String(d.passScorePercent));
     setAvailableFrom(toDatetimeLocalValue(d.availableFrom));
     setDueAt(toDatetimeLocalValue(d.dueAt));
+    setOriginalDueAt(d.dueAt);
+    setDeadlineOverrideReason("");
     setRandomizeQuestions(d.randomizeQuestions);
     setShuffleOptions(d.shuffleOptions);
     setFeedbackPolicy(d.feedbackReleasePolicy);
@@ -179,6 +185,14 @@ export function ExamBuilderPanel({
     });
   };
 
+  const nextDueAtIso = dueAt ? new Date(dueAt).toISOString() : null;
+  const isDeadlineShortenedAddedOrCleared = Boolean(
+    editingId &&
+    ((originalDueAt && !nextDueAtIso) ||
+      (!originalDueAt && nextDueAtIso) ||
+      (originalDueAt && nextDueAtIso && Date.parse(nextDueAtIso) < Date.parse(originalDueAt))),
+  );
+
   const handleSave = async (publishNow: boolean) => {
     if (!title.trim()) {
       setErrorMsg("Examination title is required.");
@@ -188,9 +202,29 @@ export function ExamBuilderPanel({
       setErrorMsg("Lecturers must select an active class they own before saving an exam.");
       return;
     }
+    if (isDeadlineShortenedAddedOrCleared && isAdmin && !deadlineOverrideReason.trim()) {
+      setErrorMsg(
+        "Provide an administrative audit reason before adding, shortening, or clearing a deadline.",
+      );
+      return;
+    }
 
     setSaving(true);
     setErrorMsg(null);
+    if (editingId && isAdmin && isDeadlineShortenedAddedOrCleared) {
+      const deadlineRes = await assessmentService.updateAssessmentDeadline(
+        editingId,
+        nextDueAtIso,
+        deadlineOverrideReason.trim(),
+      );
+      if (deadlineRes.status !== "ok") {
+        setSaving(false);
+        setErrorMsg(deadlineRes.message);
+        return;
+      }
+      setOriginalDueAt(nextDueAtIso);
+    }
+
     const res = await assessmentService.saveAssessment({
       ...(editingId ? { id: editingId } : {}),
       classId: classId === "platform" ? null : classId,
@@ -206,7 +240,7 @@ export function ExamBuilderPanel({
       maxAttempts: maxAttempts ? Number.parseInt(maxAttempts, 10) : null,
       passScorePercent: Number.parseFloat(passScorePercent) || 70,
       availableFrom: availableFrom ? new Date(availableFrom).toISOString() : null,
-      dueAt: dueAt ? new Date(dueAt).toISOString() : null,
+      dueAt: nextDueAtIso,
       randomizeQuestions,
       shuffleOptions,
       feedbackReleasePolicy: feedbackPolicy,
@@ -527,6 +561,20 @@ export function ExamBuilderPanel({
                 />
               </div>
             </div>
+
+            {isAdmin && isDeadlineShortenedAddedOrCleared && (
+              <div className="space-y-1.5 rounded-[2px] border border-amber-500/40 bg-amber-500/5 p-3">
+                <Label htmlFor="ex-deadline-reason">
+                  Deadline Override Audit Reason (Required)
+                </Label>
+                <Input
+                  id="ex-deadline-reason"
+                  value={deadlineOverrideReason}
+                  onChange={(e) => setDeadlineOverrideReason(e.target.value)}
+                  placeholder="e.g., Cohort extension adjustment approved by Academic Board"
+                />
+              </div>
+            )}
 
             <div className="flex flex-wrap items-center gap-6 rounded-[2px] border border-border bg-card px-4 py-3 text-xs">
               <Label className="flex items-center gap-2">

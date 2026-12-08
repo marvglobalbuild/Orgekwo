@@ -101,11 +101,16 @@ def test_migration_0004_enforces_security_isolation_and_rpc_search_paths():
     assert "assessment_grading_audit_log" in lower
     assert "assessment_deadline_audit_log" in lower
     assert "forgekwo" not in lower
-    # Hardened security guarantees: no client GUC trust, fail-closed account status, isolated deadline role
+    # Hardened security guarantees: no client GUC trust, fail-closed account status, hosted-compatible deadline audit
     assert "trusted_attempt_rpc" not in lower
-    assert "orgekwo_deadline_admin" in lower
-    assert "revoke create on schema public from orgekwo_deadline_admin" in lower
+    assert "orgekwo_deadline_admin" not in lower
+    assert "admin_update_assessment_deadline" in lower
+    assert "_has_verified_deadline_audit_in_tx" in lower
     assert "can_read_assessment_audio_object" in lower
+    assert "pg_catalog.pg_has_role(current_user::text, v_storage_objects_owner, 'member')" in lower
+    assert "question_options_update_admin_or_author_lecturer" in lower
+    assert "question_answer_keys_restricted_update" in lower
+    assert "q.is_platform_approved = false" in lower
     assert "actor_id uuid references public.profiles(id) on delete set null" not in lower
     assert "drop constraint if exists assessment_grading_audit_log_actor_id_fkey" in lower
     assert "references public.assessments(id) on delete restrict" in lower

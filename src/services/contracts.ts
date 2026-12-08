@@ -265,6 +265,7 @@ export interface AssessmentSummaryRecord {
   passScorePercent: number;
   availableFrom: string | null;
   dueAt: string | null;
+  deadlineOverrideReason?: string | null | undefined;
   randomizeQuestions: boolean;
   shuffleOptions: boolean;
   feedbackReleasePolicy: FeedbackReleasePolicy;
@@ -303,6 +304,7 @@ export interface SaveAssessmentInput {
   passScorePercent: number;
   availableFrom: string | null;
   dueAt: string | null;
+  deadlineOverrideReason?: string | null | undefined;
   randomizeQuestions: boolean;
   shuffleOptions: boolean;
   feedbackReleasePolicy: FeedbackReleasePolicy;
@@ -481,6 +483,11 @@ export interface AssessmentStudioService extends AssessmentService {
   toggleAssessmentExplanationRelease(
     assessmentId: string,
     released: boolean,
+  ): Promise<ServiceResult<AssessmentSummaryRecord>>;
+  updateAssessmentDeadline(
+    assessmentId: string,
+    newDueAt: string | null,
+    reason: string,
   ): Promise<ServiceResult<AssessmentSummaryRecord>>;
   listEducatorClasses(): Promise<ServiceResult<EducatorClassOption[]>>;
 

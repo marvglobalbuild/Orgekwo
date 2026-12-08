@@ -816,6 +816,19 @@ export function createSupabaseAssessmentService(
         }
         assessmentId = String((created as { id: string }).id);
       } else {
+        if (input.deadlineOverrideReason?.trim()) {
+          const { error: deadlineErr } = await client.rpc("admin_update_assessment_deadline", {
+            p_assessment_id: assessmentId,
+            p_new_due_at: payload.due_at,
+            p_reason: input.deadlineOverrideReason.trim(),
+          });
+          if (deadlineErr) {
+            return unavailable(
+              mapSupabaseError(deadlineErr, "Unable to override examination deadline."),
+            );
+          }
+        }
+
         const { error: updErr } = await client
           .from("assessments")
           .update(payload)
@@ -826,7 +839,35 @@ export function createSupabaseAssessmentService(
         }
       }
 
-      if (input.items.length > 0) {
+      let shouldSyncItems = input.items.length > 0;
+      if (shouldSyncItems && input.id) {
+        const { data: existingItems, error: existingErr } = await client
+          .from("assessment_questions")
+          .select("question_id, sort_order, points")
+          .eq("assessment_id", assessmentId)
+          .order("sort_order", { ascending: true });
+
+        if (!existingErr && Array.isArray(existingItems)) {
+          const sameLength = existingItems.length === input.items.length;
+          const allMatch =
+            sameLength &&
+            existingItems.every((row, idx) => {
+              const r = row as { question_id?: string; sort_order?: number; points?: number };
+              const next = input.items[idx];
+              return (
+                next &&
+                String(r.question_id) === next.questionId &&
+                Number(r.sort_order) === idx &&
+                Number(r.points) === Math.max(1, Math.round(next.points))
+              );
+            });
+          if (allMatch) {
+            shouldSyncItems = false;
+          }
+        }
+      }
+
+      if (shouldSyncItems) {
         const { error: delAqErr } = await client
           .from("assessment_questions")
           .delete()
@@ -894,6 +935,29 @@ export function createSupabaseAssessmentService(
           mapSupabaseError(
             error ?? { message: "Update failed" },
             "Unable to change explanation release state.",
+          ),
+        );
+      }
+      return { status: "ok", data: mapAssessmentSummary(data as RawAssessmentRow) };
+    },
+
+    async updateAssessmentDeadline(assessmentId, newDueAt, reason) {
+      if (!client) return notConfigured("Deadline override");
+      const trimmedReason = reason.trim();
+      if (!trimmedReason) {
+        return unavailable("An audit reason is required to modify an examination deadline.");
+      }
+      const { data, error } = await client.rpc("admin_update_assessment_deadline", {
+        p_assessment_id: assessmentId,
+        p_new_due_at: newDueAt,
+        p_reason: trimmedReason,
+      });
+
+      if (error || !data) {
+        return unavailable(
+          mapSupabaseError(
+            error ?? { message: "Deadline update failed" },
+            "Unable to override examination deadline.",
           ),
         );
       }

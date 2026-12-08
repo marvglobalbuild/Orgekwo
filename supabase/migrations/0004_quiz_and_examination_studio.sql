@@ -81,33 +81,21 @@ as $$
         nullif((pg_catalog.current_setting('request.jwt.claims', true)::jsonb ->> 'role'), '')
       ) = 'service_role'
       and nullif(pg_catalog.current_setting('request.jwt.claim.sub', true), '') is null
-      and pg_catalog.current_user in ('service_role', 'postgres', 'orgekwo_deadline_admin')
+      and pg_catalog.current_user in ('service_role', 'postgres')
     );
 $$;
 
-do $$
-begin
-  if not exists (select 1 from pg_roles where rolname = 'orgekwo_deadline_admin') then
-    create role orgekwo_deadline_admin nologin noinherit;
-  else
-    alter role orgekwo_deadline_admin nologin noinherit;
-  end if;
-end $$;
-
-grant orgekwo_deadline_admin to postgres;
-grant usage, create on schema public to orgekwo_deadline_admin;
-
 revoke all on function public.is_active_account() from public, anon;
-grant execute on function public.is_active_account() to authenticated, service_role, orgekwo_deadline_admin;
+grant execute on function public.is_active_account() to authenticated, service_role;
 
 revoke all on function public.is_trusted_service_role() from public, anon;
-grant execute on function public.is_trusted_service_role() to authenticated, service_role, orgekwo_deadline_admin;
+grant execute on function public.is_trusted_service_role() to authenticated, service_role;
 
 revoke all on function public.is_admin() from public, anon;
-grant execute on function public.is_admin() to authenticated, service_role, orgekwo_deadline_admin;
+grant execute on function public.is_admin() to authenticated, service_role;
 
 revoke all on function public.is_lecturer() from public, anon;
-grant execute on function public.is_lecturer() to authenticated, service_role, orgekwo_deadline_admin;
+grant execute on function public.is_lecturer() to authenticated, service_role;
 
 -- ----------------------------------------------------------------------------
 -- 2. Additive columns on questions, question_answer_keys, assessments,
@@ -310,9 +298,8 @@ create index if not exists idx_deadline_audit_tx
 
 alter table public.assessment_deadline_audit_log enable row level security;
 
-revoke all on table public.assessment_deadline_audit_log from public, anon, authenticated, service_role, orgekwo_deadline_admin;
+revoke all on table public.assessment_deadline_audit_log from public, anon, authenticated, service_role;
 grant select on table public.assessment_deadline_audit_log to authenticated, service_role;
-grant select, insert on table public.assessment_deadline_audit_log to orgekwo_deadline_admin;
 
 drop policy if exists assessment_deadline_audit_select_admin on public.assessment_deadline_audit_log;
 create policy assessment_deadline_audit_select_admin
@@ -322,18 +309,7 @@ create policy assessment_deadline_audit_select_admin
   using (public.is_active_account() and public.is_admin());
 
 drop policy if exists assessment_deadline_audit_select_deadline_role on public.assessment_deadline_audit_log;
-create policy assessment_deadline_audit_select_deadline_role
-  on public.assessment_deadline_audit_log
-  for select
-  to orgekwo_deadline_admin
-  using (true);
-
 drop policy if exists assessment_deadline_audit_insert_deadline_role on public.assessment_deadline_audit_log;
-create policy assessment_deadline_audit_insert_deadline_role
-  on public.assessment_deadline_audit_log
-  for insert
-  to orgekwo_deadline_admin
-  with check (true);
 
 create or replace function public.prevent_deadline_audit_mutation()
 returns trigger
@@ -1099,7 +1075,7 @@ as $$
 $$;
 
 revoke all on function public._assessment_has_attempts(uuid) from public, anon;
-grant execute on function public._assessment_has_attempts(uuid) to authenticated, service_role, orgekwo_deadline_admin;
+grant execute on function public._assessment_has_attempts(uuid) to authenticated, service_role;
 
 create or replace function public._has_verified_deadline_audit_in_tx(
   p_assessment_id uuid,
@@ -1119,12 +1095,13 @@ as $$
       and dal.txid = pg_catalog.txid_current()
       and dal.previous_due_at is not distinct from p_old_due_at
       and dal.new_due_at is not distinct from p_new_due_at
+      and dal.actor_role in ('administrator', 'service_role')
       and nullif(btrim(dal.reason), '') is not null
   );
 $$;
 
 revoke all on function public._has_verified_deadline_audit_in_tx(uuid, timestamptz, timestamptz) from public, anon, authenticated;
-grant execute on function public._has_verified_deadline_audit_in_tx(uuid, timestamptz, timestamptz) to orgekwo_deadline_admin, service_role;
+grant execute on function public._has_verified_deadline_audit_in_tx(uuid, timestamptz, timestamptz) to service_role;
 
 create or replace function public._get_profile_display_name(target_user_id uuid)
 returns text
@@ -1140,7 +1117,7 @@ as $$
 $$;
 
 revoke all on function public._get_profile_display_name(uuid) from public, anon, authenticated;
-grant execute on function public._get_profile_display_name(uuid) to orgekwo_deadline_admin, service_role;
+grant execute on function public._get_profile_display_name(uuid) to service_role;
 
 create or replace function public.freeze_attempted_assessment_settings()
 returns trigger
@@ -1172,7 +1149,7 @@ begin
       );
 
       if is_deadline_reduction_or_clear then
-        if pg_catalog.current_user is distinct from 'orgekwo_deadline_admin'
+        if pg_catalog.current_user is distinct from 'postgres'
            or not public._has_verified_deadline_audit_in_tx(old.id, old.due_at, new.due_at) then
           raise exception 'Shortening, adding, or clearing assessment due_at after attempts exist requires admin_update_assessment_deadline() with an audit reason.';
         end if;
@@ -1420,6 +1397,198 @@ create policy questions_delete_admin_or_author_lecturer
     )
   );
 
+drop policy if exists question_options_select_accessible on public.question_options;
+create policy question_options_select_accessible
+  on public.question_options
+  for select
+  to authenticated
+  using (public.is_active_account() and public.can_read_question(question_id));
+
+drop policy if exists question_options_insert_admin_or_author_lecturer on public.question_options;
+create policy question_options_insert_admin_or_author_lecturer
+  on public.question_options
+  for insert
+  to authenticated
+  with check (
+    public.is_active_account()
+    and (
+      public.is_admin()
+      or (
+        public.is_lecturer()
+        and exists (
+          select 1
+          from public.questions q
+          where q.id = question_options.question_id
+            and q.created_by = auth.uid()
+            and q.is_platform_approved = false
+        )
+      )
+    )
+  );
+
+drop policy if exists question_options_update_admin_or_author_lecturer on public.question_options;
+create policy question_options_update_admin_or_author_lecturer
+  on public.question_options
+  for update
+  to authenticated
+  using (
+    public.is_active_account()
+    and (
+      public.is_admin()
+      or (
+        public.is_lecturer()
+        and exists (
+          select 1
+          from public.questions q
+          where q.id = question_options.question_id
+            and q.created_by = auth.uid()
+            and q.is_platform_approved = false
+        )
+      )
+    )
+  )
+  with check (
+    public.is_active_account()
+    and (
+      public.is_admin()
+      or (
+        public.is_lecturer()
+        and exists (
+          select 1
+          from public.questions q
+          where q.id = question_options.question_id
+            and q.created_by = auth.uid()
+            and q.is_platform_approved = false
+        )
+      )
+    )
+  );
+
+drop policy if exists question_options_delete_admin_or_author_lecturer on public.question_options;
+create policy question_options_delete_admin_or_author_lecturer
+  on public.question_options
+  for delete
+  to authenticated
+  using (
+    public.is_active_account()
+    and (
+      public.is_admin()
+      or (
+        public.is_lecturer()
+        and exists (
+          select 1
+          from public.questions q
+          where q.id = question_options.question_id
+            and q.created_by = auth.uid()
+            and q.is_platform_approved = false
+        )
+      )
+    )
+  );
+
+drop policy if exists question_answer_keys_restricted_select on public.question_answer_keys;
+create policy question_answer_keys_restricted_select
+  on public.question_answer_keys
+  for select
+  to authenticated
+  using (
+    public.is_active_account()
+    and (
+      public.is_admin()
+      or (
+        public.is_lecturer()
+        and exists (
+          select 1
+          from public.questions q
+          where q.id = question_answer_keys.question_id
+            and q.created_by = auth.uid()
+        )
+      )
+    )
+  );
+
+drop policy if exists question_answer_keys_restricted_insert on public.question_answer_keys;
+create policy question_answer_keys_restricted_insert
+  on public.question_answer_keys
+  for insert
+  to authenticated
+  with check (
+    public.is_active_account()
+    and (
+      public.is_admin()
+      or (
+        public.is_lecturer()
+        and exists (
+          select 1
+          from public.questions q
+          where q.id = question_answer_keys.question_id
+            and q.created_by = auth.uid()
+            and q.is_platform_approved = false
+        )
+      )
+    )
+  );
+
+drop policy if exists question_answer_keys_restricted_update on public.question_answer_keys;
+create policy question_answer_keys_restricted_update
+  on public.question_answer_keys
+  for update
+  to authenticated
+  using (
+    public.is_active_account()
+    and (
+      public.is_admin()
+      or (
+        public.is_lecturer()
+        and exists (
+          select 1
+          from public.questions q
+          where q.id = question_answer_keys.question_id
+            and q.created_by = auth.uid()
+            and q.is_platform_approved = false
+        )
+      )
+    )
+  )
+  with check (
+    public.is_active_account()
+    and (
+      public.is_admin()
+      or (
+        public.is_lecturer()
+        and exists (
+          select 1
+          from public.questions q
+          where q.id = question_answer_keys.question_id
+            and q.created_by = auth.uid()
+            and q.is_platform_approved = false
+        )
+      )
+    )
+  );
+
+drop policy if exists question_answer_keys_restricted_delete on public.question_answer_keys;
+create policy question_answer_keys_restricted_delete
+  on public.question_answer_keys
+  for delete
+  to authenticated
+  using (
+    public.is_active_account()
+    and (
+      public.is_admin()
+      or (
+        public.is_lecturer()
+        and exists (
+          select 1
+          from public.questions q
+          where q.id = question_answer_keys.question_id
+            and q.created_by = auth.uid()
+            and q.is_platform_approved = false
+        )
+      )
+    )
+  );
+
 drop policy if exists assessments_select_accessible on public.assessments;
 create policy assessments_select_accessible
   on public.assessments
@@ -1613,24 +1782,8 @@ revoke insert, update, delete on table public.assessment_responses from public, 
 drop policy if exists assessment_responses_insert_attempt_owner on public.assessment_responses;
 drop policy if exists assessment_responses_update_owner_lecturer_or_admin on public.assessment_responses;
 
--- Least-privilege table & RLS access for dedicated orgekwo_deadline_admin role
-revoke all on table public.assessments from orgekwo_deadline_admin;
-grant select, update (due_at, updated_at) on table public.assessments to orgekwo_deadline_admin;
-
 drop policy if exists assessments_select_deadline_role on public.assessments;
-create policy assessments_select_deadline_role
-  on public.assessments
-  for select
-  to orgekwo_deadline_admin
-  using (true);
-
 drop policy if exists assessments_update_deadline_role on public.assessments;
-create policy assessments_update_deadline_role
-  on public.assessments
-  for update
-  to orgekwo_deadline_admin
-  using (true)
-  with check (true);
 
 drop policy if exists assessment_grading_audit_select_scoped on public.assessment_grading_audit_log;
 create policy assessment_grading_audit_select_scoped
@@ -2931,16 +3084,6 @@ begin
 end;
 $$;
 
-alter function public.admin_update_assessment_deadline(uuid, timestamptz, text)
-  owner to orgekwo_deadline_admin;
-
-revoke create on schema public from orgekwo_deadline_admin;
-
-alter default privileges for role orgekwo_deadline_admin in schema public
-  revoke all on tables from public, anon, authenticated;
-alter default privileges for role orgekwo_deadline_admin in schema public
-  revoke all on functions from public, anon, authenticated;
-
 -- Private Listening Audio Authorization & Storage Objects RLS
 create index if not exists idx_questions_audio_storage_path
   on public.questions ((audio_data ->> 'storageObjectPath'))
@@ -2995,29 +3138,40 @@ revoke all on function public.can_read_assessment_audio_object(text) from public
 grant execute on function public.can_read_assessment_audio_object(text) to authenticated, service_role;
 
 do $$
+declare
+  v_storage_objects_owner oid;
 begin
-  if exists (
-    select 1
-    from pg_class c
-    join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname = 'storage' and c.relname = 'objects'
-  ) then
-    drop policy if exists orgekwo_audio_objects_select_assessment_authorized on storage.objects;
-    create policy orgekwo_audio_objects_select_assessment_authorized
-      on storage.objects
-      for select
-      to authenticated
-      using (
-        bucket_id = 'orgekwo-audio'
-        and public.is_active_account()
-        and (
-          (
-            (storage.foldername(name))[1] = auth.uid()::text
-            and public.is_valid_user_audio_path(auth.uid(), name)
+  select c.relowner
+  into v_storage_objects_owner
+  from pg_class c
+  join pg_namespace n on n.oid = c.relnamespace
+  where n.nspname = 'storage' and c.relname = 'objects';
+
+  if v_storage_objects_owner is not null
+     and pg_catalog.pg_has_role(current_user::text, v_storage_objects_owner, 'MEMBER') then
+    begin
+      drop policy if exists orgekwo_audio_objects_select_assessment_authorized on storage.objects;
+      create policy orgekwo_audio_objects_select_assessment_authorized
+        on storage.objects
+        for select
+        to authenticated
+        using (
+          bucket_id = 'orgekwo-audio'
+          and public.is_active_account()
+          and (
+            (
+              (storage.foldername(name))[1] = auth.uid()::text
+              and public.is_valid_user_audio_path(auth.uid(), name)
+            )
+            or public.can_read_assessment_audio_object(name)
           )
-          or public.can_read_assessment_audio_object(name)
-        )
-      );
+        );
+    exception
+      when insufficient_privilege then
+        raise notice 'Skipped storage.objects policy creation (insufficient_privilege). Configure SELECT policy on orgekwo-audio in Supabase Dashboard -> Storage -> Policies using public.can_read_assessment_audio_object(name).';
+    end;
+  else
+    raise notice 'Skipped storage.objects policy creation: current_user (%) is not a member of storage.objects owner. Configure SELECT policy on orgekwo-audio in Supabase Dashboard -> Storage -> Policies using public.can_read_assessment_audio_object(name).', current_user;
   end if;
 end $$;
 
@@ -3051,57 +3205,38 @@ grant execute on function public.get_graded_attempt_review(uuid) to authenticate
 revoke all on function public.get_assessment_analytics(uuid) from public, anon;
 grant execute on function public.get_assessment_analytics(uuid) to authenticated, service_role;
 
--- Catalog Verification Assertions for Dedicated Deadline Role Boundaries
+-- Post-Apply Security & Boundary Assertions (Hosted-Supabase Compatible)
 do $$
-declare
-  v_role pg_roles%rowtype;
-  v_proc_count integer;
-  v_member_roles text[];
-  v_table_owner_count integer;
 begin
-  select * into v_role from pg_roles where rolname = 'orgekwo_deadline_admin';
-  if not found or v_role.rolcanlogin or v_role.rolinherit or v_role.rolsuper or v_role.rolbypassrls then
-    raise exception 'orgekwo_deadline_admin role flags violated.';
+  if has_function_privilege('authenticated', 'public.grade_assessment_attempt(uuid)', 'EXECUTE') then
+    raise exception 'grade_assessment_attempt(uuid) must not be executable by authenticated.';
   end if;
 
-  select count(*) into v_proc_count
-  from pg_proc p
-  join pg_roles r on r.oid = p.proowner
-  where r.rolname = 'orgekwo_deadline_admin';
-
-  if v_proc_count <> 1
-     or not exists (
-       select 1
-       from pg_proc p
-       join pg_namespace n on n.oid = p.pronamespace
-       join pg_roles r on r.oid = p.proowner
-       where n.nspname = 'public'
-         and p.proname = 'admin_update_assessment_deadline'
-         and p.prosecdef = true
-         and r.rolname = 'orgekwo_deadline_admin'
-     ) then
-    raise exception 'Unexpected function ownership for orgekwo_deadline_admin.';
+  if has_table_privilege('authenticated', 'public.assessment_attempts', 'INSERT')
+     or has_table_privilege('authenticated', 'public.assessment_attempts', 'UPDATE')
+     or has_table_privilege('authenticated', 'public.assessment_responses', 'INSERT')
+     or has_table_privilege('authenticated', 'public.assessment_responses', 'UPDATE') then
+    raise exception 'Direct DML writes on attempt/response tables must be revoked from authenticated.';
   end if;
 
-  if has_schema_privilege('orgekwo_deadline_admin', 'public', 'CREATE') then
-    raise exception 'orgekwo_deadline_admin must not retain CREATE on schema public.';
+  if has_table_privilege('authenticated', 'public.assessment_deadline_audit_log', 'INSERT')
+     or has_table_privilege('service_role', 'public.assessment_deadline_audit_log', 'INSERT') then
+    raise exception 'assessment_deadline_audit_log INSERT must be revoked from authenticated and service_role.';
   end if;
 
-  select count(*) into v_table_owner_count
-  from pg_class c
-  join pg_roles r on r.oid = c.relowner
-  where r.rolname = 'orgekwo_deadline_admin';
-  if v_table_owner_count <> 0 then
-    raise exception 'orgekwo_deadline_admin must own zero relations.';
-  end if;
-
-  select array_agg(m.rolname order by m.rolname) into v_member_roles
-  from pg_auth_members am
-  join pg_roles g on g.oid = am.roleid
-  join pg_roles m on m.oid = am.member
-  where g.rolname = 'orgekwo_deadline_admin';
-  if v_member_roles is distinct from array['postgres'] then
-    raise exception 'Unexpected members in orgekwo_deadline_admin: %', v_member_roles;
+  if exists (
+    select 1
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname in (
+        'freeze_attempted_assessment_settings',
+        'protect_assessment_attempt_integrity',
+        'protect_assessment_response_integrity'
+      )
+      and p.prosecdef = true
+  ) then
+    raise exception 'Critical lifecycle guard triggers must remain SECURITY INVOKER.';
   end if;
 end $$;
 

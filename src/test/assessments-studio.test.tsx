@@ -361,4 +361,182 @@ describe("Assessment Studio Components & Service Boundaries", () => {
       expect(res.data[0]?.studentName).toBe("Ada Lovelace");
     }
   });
+
+  it("calls admin_update_assessment_deadline RPC when updateAssessmentDeadline is invoked", async () => {
+    const rpcSpy = vi.fn().mockResolvedValue({
+      data: {
+        id: "assess-1",
+        title: "Stage I Exam",
+        description: "",
+        level: "beginner",
+        status: "published",
+        due_at: null,
+        pass_score_percent: 70,
+        created_at: "2026-12-08T00:00:00Z",
+        updated_at: "2026-12-08T01:00:00Z",
+      },
+      error: null,
+    });
+    const mockClient = { rpc: rpcSpy } as unknown as Parameters<
+      typeof createSupabaseAssessmentService
+    >[0];
+    const svc = createSupabaseAssessmentService(mockClient);
+
+    const res = await svc.updateAssessmentDeadline(
+      "assess-1",
+      null,
+      "Clear deadline after board review",
+    );
+    expect(rpcSpy).toHaveBeenCalledWith("admin_update_assessment_deadline", {
+      p_assessment_id: "assess-1",
+      p_new_due_at: null,
+      p_reason: "Clear deadline after board review",
+    });
+    expect(res.status).toBe("ok");
+  });
+
+  it("routes shortened or cleared exam deadlines in ExamBuilderPanel through updateAssessmentDeadline", async () => {
+    vi.spyOn(assessmentService, "listManagedAssessments").mockResolvedValue({
+      status: "ok",
+      data: [
+        {
+          id: "assess-1",
+          courseId: null,
+          classId: null,
+          className: null,
+          createdBy: "admin-1",
+          title: "Stage I Exam",
+          description: "Desc",
+          instructions: "Instr",
+          learningObjectives: [],
+          level: "beginner",
+          durationMinutes: 20,
+          maxAttempts: 2,
+          passScorePercent: 70,
+          availableFrom: null,
+          dueAt: "2026-12-20T12:00:00.000Z",
+          randomizeQuestions: false,
+          shuffleOptions: true,
+          feedbackReleasePolicy: "strict_after_close_and_attempts",
+          adminExplanationsReleased: false,
+          status: "published",
+          questionCount: 1,
+          totalPoints: 2,
+          createdAt: "2026-12-01T00:00:00Z",
+          updatedAt: "2026-12-01T00:00:00Z",
+        },
+      ],
+    });
+    vi.spyOn(assessmentService, "listEducatorClasses").mockResolvedValue({
+      status: "ok",
+      data: [],
+    });
+    vi.spyOn(assessmentService, "listQuestions").mockResolvedValue({
+      status: "ok",
+      data: [],
+    });
+    vi.spyOn(assessmentService, "getAssessmentDetail").mockResolvedValue({
+      status: "ok",
+      data: {
+        id: "assess-1",
+        courseId: null,
+        classId: null,
+        className: null,
+        createdBy: "admin-1",
+        title: "Stage I Exam",
+        description: "Desc",
+        instructions: "Instr",
+        learningObjectives: [],
+        level: "beginner",
+        durationMinutes: 20,
+        maxAttempts: 2,
+        passScorePercent: 70,
+        availableFrom: null,
+        dueAt: "2026-12-20T12:00:00.000Z",
+        randomizeQuestions: false,
+        shuffleOptions: true,
+        feedbackReleasePolicy: "strict_after_close_and_attempts",
+        adminExplanationsReleased: false,
+        status: "published",
+        questionCount: 0,
+        totalPoints: 0,
+        createdAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-01T00:00:00Z",
+        questions: [],
+      },
+    });
+    const deadlineSpy = vi.spyOn(assessmentService, "updateAssessmentDeadline").mockResolvedValue({
+      status: "ok",
+      data: {
+        id: "assess-1",
+        courseId: null,
+        classId: null,
+        className: null,
+        createdBy: "admin-1",
+        title: "Stage I Exam",
+        description: "Desc",
+        instructions: "Instr",
+        learningObjectives: [],
+        level: "beginner",
+        durationMinutes: 20,
+        maxAttempts: 2,
+        passScorePercent: 70,
+        availableFrom: null,
+        dueAt: null,
+        randomizeQuestions: false,
+        shuffleOptions: true,
+        feedbackReleasePolicy: "strict_after_close_and_attempts",
+        adminExplanationsReleased: false,
+        status: "published",
+        createdAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-01T00:00:00Z",
+      },
+    });
+    const saveSpy = vi.spyOn(assessmentService, "saveAssessment").mockResolvedValue({
+      status: "ok",
+      data: {
+        id: "assess-1",
+        courseId: null,
+        classId: null,
+        className: null,
+        createdBy: "admin-1",
+        title: "Stage I Exam",
+        description: "Desc",
+        instructions: "Instr",
+        learningObjectives: [],
+        level: "beginner",
+        durationMinutes: 20,
+        maxAttempts: 2,
+        passScorePercent: 70,
+        availableFrom: null,
+        dueAt: null,
+        randomizeQuestions: false,
+        shuffleOptions: true,
+        feedbackReleasePolicy: "strict_after_close_and_attempts",
+        adminExplanationsReleased: false,
+        status: "published",
+        createdAt: "2026-12-01T00:00:00Z",
+        updatedAt: "2026-12-01T00:00:00Z",
+        questions: [],
+      },
+    });
+
+    render(<ExamBuilderPanel isAdmin={true} />);
+
+    await waitFor(() => expect(screen.getByText("Stage I Exam")).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: /^Configure$/i }));
+
+    const dueInput = await screen.findByLabelText(/Closes At \(Due\)/i);
+    fireEvent.change(dueInput, { target: { value: "" } });
+
+    const reasonInput = await screen.findByLabelText(/Deadline Override Audit Reason/i);
+    fireEvent.change(reasonInput, { target: { value: "Board approved removal" } });
+
+    fireEvent.click(screen.getByRole("button", { name: /Save Draft/i }));
+
+    await waitFor(() =>
+      expect(deadlineSpy).toHaveBeenCalledWith("assess-1", null, "Board approved removal"),
+    );
+    await waitFor(() => expect(saveSpy).toHaveBeenCalled());
+  });
 });
