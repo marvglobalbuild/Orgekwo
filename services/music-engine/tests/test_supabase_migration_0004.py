@@ -93,10 +93,23 @@ def test_migration_0004_enforces_security_isolation_and_rpc_search_paths():
     # Platform isolation: lecturers only access/mark class assessments where class_id is not null
     assert "a.class_id is not null" in lower
     assert "public.is_class_lecturer(a.class_id)" in lower
-    assert "revoke insert on table public.assessment_attempts from authenticated" in lower
+    assert "revoke insert, update, delete on table public.assessment_attempts from public, anon, authenticated" in lower
+    assert "revoke insert, update, delete on table public.assessment_responses from public, anon, authenticated" in lower
+    assert "revoke all on function public.grade_assessment_attempt(uuid) from public, anon, authenticated" in lower
     assert "uq_assessment_attempts_user_active" in lower
     assert "before update or delete on public.assessment_attempt_snapshots" in lower
     assert "assessment_grading_audit_log" in lower
+    assert "assessment_deadline_audit_log" in lower
+    assert "forgekwo" not in lower
+    # Hardened security guarantees: no client GUC trust, fail-closed account status, isolated deadline role
+    assert "trusted_attempt_rpc" not in lower
+    assert "orgekwo_deadline_admin" in lower
+    assert "revoke create on schema public from orgekwo_deadline_admin" in lower
+    assert "can_read_assessment_audio_object" in lower
+    assert "actor_id uuid references public.profiles(id) on delete set null" not in lower
+    assert "drop constraint if exists assessment_grading_audit_log_actor_id_fkey" in lower
+    assert "references public.assessments(id) on delete restrict" in lower
+    assert lower.index("alter type public.question_type add value if not exists 'manual_response'") < lower.index("begin;")
 
 
 def test_migration_0004_enforces_manual_pending_and_explanation_gate():
@@ -124,3 +137,8 @@ def test_assessments_seed_is_idempotent_and_draft_before_publish():
     assert "insert into public.assessment_questions" in lower
     assert lower.index("insert into public.question_answer_keys") < lower.index("update public.questions")
     assert lower.index("insert into public.assessment_questions") < lower.index("update public.assessments")
+    assert lower.count("and status = 'draft';") >= 2
+
+    service_ts = (REPO_ROOT / "src" / "services" / "supabase-assessments.ts").read_text(encoding="utf-8")
+    assert "full_name" not in service_ts
+    assert "profiles!assessment_attempts_user_id_fkey(display_name)" in service_ts

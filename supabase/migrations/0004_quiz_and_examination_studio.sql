@@ -16,36 +16,8 @@
 -- Target: PostgreSQL 15+ (Supabase)
 -- ============================================================================
 
-begin;
-
 -- ----------------------------------------------------------------------------
--- 0. Ensure account-status helper exists cleanly regardless of 0002 state
--- ----------------------------------------------------------------------------
-
-create or replace function public.is_active_account()
-returns boolean
-language sql
-stable
-security definer
-set search_path = pg_catalog, public, auth, pg_temp
-as $$
-  select
-    auth.uid() is not null
-    and coalesce(
-      (
-        select p.account_status::text
-        from public.profiles p
-        where p.id = auth.uid()
-      ),
-      'active'
-    ) = 'active';
-$$;
-
-revoke all on function public.is_active_account() from public;
-grant execute on function public.is_active_account() to authenticated;
-
--- ----------------------------------------------------------------------------
--- 1. Expand question_type enum additively (preserving all 0001 types)
+-- 0. Expand question_type enum pre-transaction (preserving all 0001 types)
 -- ----------------------------------------------------------------------------
 
 alter type public.question_type add value if not exists 'single_choice';
@@ -58,6 +30,84 @@ alter type public.question_type add value if not exists 'notation_interpretation
 alter type public.question_type add value if not exists 'listening_aural';
 alter type public.question_type add value if not exists 'written_explanation';
 alter type public.question_type add value if not exists 'manual_response';
+
+begin;
+
+-- ----------------------------------------------------------------------------
+-- 1. Account-status & trusted-caller authorization helpers (fail closed)
+-- ----------------------------------------------------------------------------
+
+create or replace function public.is_active_account()
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, auth, pg_temp
+as $$
+  select
+    auth.uid() is not null
+    and exists (
+      select 1
+      from public.profiles p
+      where p.id = auth.uid()
+        and p.account_status = 'active'
+    );
+$$;
+
+create or replace function public.is_trusted_service_role()
+returns boolean
+language sql
+stable
+security invoker
+set search_path = pg_catalog
+as $$
+  select
+    (
+      pg_catalog.session_user = 'postgres'
+      and pg_catalog.current_user = 'postgres'
+      and nullif(pg_catalog.current_setting('request.jwt.claim.sub', true), '') is null
+      and coalesce(
+        nullif(pg_catalog.current_setting('request.jwt.claim.role', true), ''),
+        nullif((pg_catalog.current_setting('request.jwt.claims', true)::jsonb ->> 'role'), '')
+      ) is distinct from 'authenticated'
+      and coalesce(
+        nullif(pg_catalog.current_setting('request.jwt.claim.role', true), ''),
+        nullif((pg_catalog.current_setting('request.jwt.claims', true)::jsonb ->> 'role'), '')
+      ) is distinct from 'anon'
+    )
+    or (
+      coalesce(
+        nullif(pg_catalog.current_setting('request.jwt.claim.role', true), ''),
+        nullif((pg_catalog.current_setting('request.jwt.claims', true)::jsonb ->> 'role'), '')
+      ) = 'service_role'
+      and nullif(pg_catalog.current_setting('request.jwt.claim.sub', true), '') is null
+      and pg_catalog.current_user in ('service_role', 'postgres', 'orgekwo_deadline_admin')
+    );
+$$;
+
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'orgekwo_deadline_admin') then
+    create role orgekwo_deadline_admin nologin noinherit;
+  else
+    alter role orgekwo_deadline_admin nologin noinherit;
+  end if;
+end $$;
+
+grant orgekwo_deadline_admin to postgres;
+grant usage, create on schema public to orgekwo_deadline_admin;
+
+revoke all on function public.is_active_account() from public, anon;
+grant execute on function public.is_active_account() to authenticated, service_role, orgekwo_deadline_admin;
+
+revoke all on function public.is_trusted_service_role() from public, anon;
+grant execute on function public.is_trusted_service_role() to authenticated, service_role, orgekwo_deadline_admin;
+
+revoke all on function public.is_admin() from public, anon;
+grant execute on function public.is_admin() to authenticated, service_role, orgekwo_deadline_admin;
+
+revoke all on function public.is_lecturer() from public, anon;
+grant execute on function public.is_lecturer() to authenticated, service_role, orgekwo_deadline_admin;
 
 -- ----------------------------------------------------------------------------
 -- 2. Additive columns on questions, question_answer_keys, assessments,
@@ -122,6 +172,24 @@ alter table public.assessment_attempts
   add column if not exists expires_at timestamptz,
   add column if not exists last_saved_at timestamptz;
 
+do $$
+declare
+  dup_count integer := 0;
+begin
+  select count(*) into dup_count
+  from (
+    select assessment_id, user_id
+    from public.assessment_attempts
+    where status::text = 'in_progress'
+    group by assessment_id, user_id
+    having count(*) > 1
+  ) duplicates;
+
+  if dup_count > 0 then
+    raise exception 'Cannot create uq_assessment_attempts_user_active: % duplicate in_progress (assessment_id, user_id) group(s) exist.', dup_count;
+  end if;
+end $$;
+
 create unique index if not exists uq_assessment_attempts_user_active
   on public.assessment_attempts (assessment_id, user_id)
   where status = 'in_progress';
@@ -166,7 +234,7 @@ alter table public.assessment_attempt_snapshots
   );
 
 -- ----------------------------------------------------------------------------
--- 3. Immutable Grading & Explanation Release Audit Log
+-- 3. Immutable Grading, Explanation Release & Deadline Audit Logs
 -- ----------------------------------------------------------------------------
 
 create table if not exists public.assessment_grading_audit_log (
@@ -176,8 +244,9 @@ create table if not exists public.assessment_grading_audit_log (
   event_type text not null check (
     event_type in ('auto_grade', 'manual_draft', 'manual_finalize', 'regrade', 'explanation_release')
   ),
-  actor_id uuid references public.profiles(id) on delete set null,
+  actor_id uuid,
   actor_role text not null,
+  actor_display_snapshot text not null default '',
   previous_points numeric(6,2),
   new_points numeric(6,2),
   previous_status text,
@@ -188,13 +257,19 @@ create table if not exists public.assessment_grading_audit_log (
   created_at timestamptz not null default now()
 );
 
+alter table public.assessment_grading_audit_log
+  add column if not exists actor_display_snapshot text not null default '';
+
+alter table public.assessment_grading_audit_log
+  drop constraint if exists assessment_grading_audit_log_actor_id_fkey;
+
 create index if not exists idx_grading_audit_attempt
   on public.assessment_grading_audit_log (attempt_id, created_at desc);
 
 alter table public.assessment_grading_audit_log enable row level security;
 
-revoke all on table public.assessment_grading_audit_log from anon, authenticated;
-grant select on table public.assessment_grading_audit_log to authenticated;
+revoke all on table public.assessment_grading_audit_log from public, anon, authenticated, service_role;
+grant select on table public.assessment_grading_audit_log to authenticated, service_role;
 
 create or replace function public.prevent_grading_audit_mutation()
 returns trigger
@@ -212,6 +287,70 @@ create trigger trg_assessment_grading_audit_immutable
   before update or delete on public.assessment_grading_audit_log
   for each row
   execute function public.prevent_grading_audit_mutation();
+
+create table if not exists public.assessment_deadline_audit_log (
+  id uuid primary key default gen_random_uuid(),
+  assessment_id uuid not null references public.assessments(id) on delete restrict,
+  assessment_title_snapshot text not null,
+  actor_id uuid,
+  actor_role text not null check (actor_role in ('administrator', 'service_role')),
+  actor_display_snapshot text not null default '',
+  previous_due_at timestamptz,
+  new_due_at timestamptz,
+  reason text not null check (char_length(btrim(reason)) > 0),
+  txid bigint not null default pg_catalog.txid_current(),
+  created_at timestamptz not null default clock_timestamp()
+);
+
+create index if not exists idx_deadline_audit_assessment
+  on public.assessment_deadline_audit_log (assessment_id, created_at desc);
+
+create index if not exists idx_deadline_audit_tx
+  on public.assessment_deadline_audit_log (assessment_id, txid);
+
+alter table public.assessment_deadline_audit_log enable row level security;
+
+revoke all on table public.assessment_deadline_audit_log from public, anon, authenticated, service_role, orgekwo_deadline_admin;
+grant select on table public.assessment_deadline_audit_log to authenticated, service_role;
+grant select, insert on table public.assessment_deadline_audit_log to orgekwo_deadline_admin;
+
+drop policy if exists assessment_deadline_audit_select_admin on public.assessment_deadline_audit_log;
+create policy assessment_deadline_audit_select_admin
+  on public.assessment_deadline_audit_log
+  for select
+  to authenticated
+  using (public.is_active_account() and public.is_admin());
+
+drop policy if exists assessment_deadline_audit_select_deadline_role on public.assessment_deadline_audit_log;
+create policy assessment_deadline_audit_select_deadline_role
+  on public.assessment_deadline_audit_log
+  for select
+  to orgekwo_deadline_admin
+  using (true);
+
+drop policy if exists assessment_deadline_audit_insert_deadline_role on public.assessment_deadline_audit_log;
+create policy assessment_deadline_audit_insert_deadline_role
+  on public.assessment_deadline_audit_log
+  for insert
+  to orgekwo_deadline_admin
+  with check (true);
+
+create or replace function public.prevent_deadline_audit_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+begin
+  raise exception 'assessment_deadline_audit_log is append-only and cannot be modified.';
+end;
+$$;
+
+drop trigger if exists trg_assessment_deadline_audit_immutable on public.assessment_deadline_audit_log;
+create trigger trg_assessment_deadline_audit_immutable
+  before update or delete on public.assessment_deadline_audit_log
+  for each row
+  execute function public.prevent_deadline_audit_mutation();
 
 -- ----------------------------------------------------------------------------
 -- 4. Hardened Authorization Helper Functions
@@ -703,16 +842,21 @@ security definer
 set search_path = pg_catalog, public, auth, pg_temp
 as $$
 begin
-  if auth.uid() is not null and not public.is_admin() then
-    if tg_op = 'INSERT' then
-      new.is_platform_approved := false;
-      new.created_by := auth.uid();
-    elsif tg_op = 'UPDATE' then
-      if new.is_platform_approved is distinct from old.is_platform_approved then
-        raise exception 'Only administrators may approve platform library questions.';
-      end if;
-      if new.created_by is distinct from old.created_by then
-        raise exception 'Question author cannot be reassigned.';
+  if not public.is_trusted_service_role() then
+    if auth.uid() is null or not public.is_active_account() then
+      raise exception 'Active authenticated account required to modify questions.';
+    end if;
+    if not public.is_admin() then
+      if tg_op = 'INSERT' then
+        new.is_platform_approved := false;
+        new.created_by := auth.uid();
+      elsif tg_op = 'UPDATE' then
+        if new.is_platform_approved is distinct from old.is_platform_approved then
+          raise exception 'Only administrators may approve platform library questions.';
+        end if;
+        if new.created_by is distinct from old.created_by then
+          raise exception 'Question author cannot be reassigned.';
+        end if;
       end if;
     end if;
   end if;
@@ -760,27 +904,32 @@ security definer
 set search_path = pg_catalog, public, auth, pg_temp
 as $$
 begin
-  if auth.uid() is not null and not public.is_admin() then
-    if tg_op = 'INSERT' then
-      if new.class_id is null then
-        raise exception 'Only administrators may create platform-level assessments.';
-      end if;
-      if not public.is_class_lecturer(new.class_id) then
-        raise exception 'Lecturers may create assessments only for classes they own.';
-      end if;
-      new.created_by := auth.uid();
-      new.admin_explanations_released := false;
-    elsif tg_op = 'UPDATE' then
-      if new.class_id is distinct from old.class_id and new.class_id is null then
-        raise exception 'Lecturers cannot convert a class assessment into a platform-level assessment.';
-      end if;
-      if new.created_by is distinct from old.created_by then
-        raise exception 'Assessment owner cannot be reassigned.';
-      end if;
-      if new.admin_explanations_released is distinct from old.admin_explanations_released
-         and new.admin_explanations_released = true
-         and (new.due_at is not null or new.max_attempts is not null) then
-        raise exception 'Explanations on timed/closed or attempt-limited assessments are released strictly after close date and exhausted attempts.';
+  if not public.is_trusted_service_role() then
+    if auth.uid() is null or not public.is_active_account() then
+      raise exception 'Active authenticated account required to modify assessments.';
+    end if;
+    if not public.is_admin() then
+      if tg_op = 'INSERT' then
+        if new.class_id is null then
+          raise exception 'Only administrators may create platform-level assessments.';
+        end if;
+        if not public.is_class_lecturer(new.class_id) then
+          raise exception 'Lecturers may create assessments only for classes they own.';
+        end if;
+        new.created_by := auth.uid();
+        new.admin_explanations_released := false;
+      elsif tg_op = 'UPDATE' then
+        if new.class_id is distinct from old.class_id and new.class_id is null then
+          raise exception 'Lecturers cannot convert a class assessment into a platform-level assessment.';
+        end if;
+        if new.created_by is distinct from old.created_by then
+          raise exception 'Assessment owner cannot be reassigned.';
+        end if;
+        if new.admin_explanations_released is distinct from old.admin_explanations_released
+           and new.admin_explanations_released = true
+           and (new.due_at is not null or new.max_attempts is not null) then
+          raise exception 'Explanations on timed/closed or attempt-limited assessments are released strictly after close date and exhausted attempts.';
+        end if;
       end if;
     end if;
   end if;
@@ -918,8 +1067,8 @@ begin
   end if;
 
   if tg_op = 'DELETE' then
-    if pg_catalog.current_user in ('anon', 'authenticated')
-       or (auth.uid() is not null and not public.is_admin()) then
+    if not public.is_trusted_service_role()
+       and not (auth.uid() is not null and public.is_active_account() and public.is_admin()) then
       raise exception 'Assessment attempt snapshots cannot be deleted.';
     end if;
     return old;
@@ -935,18 +1084,74 @@ create trigger trg_assessment_attempt_snapshots_immutable
   for each row
   execute function public.prevent_snapshot_mutation();
 
-create or replace function public.freeze_attempted_assessment_settings()
-returns trigger
-language plpgsql
+create or replace function public._assessment_has_attempts(target_assessment_id uuid)
+returns boolean
+language sql
+stable
 security definer
 set search_path = pg_catalog, public, pg_temp
 as $$
-begin
-  if exists (
+  select exists (
     select 1
     from public.assessment_attempts aa
-    where aa.assessment_id = old.id
-  ) then
+    where aa.assessment_id = target_assessment_id
+  );
+$$;
+
+revoke all on function public._assessment_has_attempts(uuid) from public, anon;
+grant execute on function public._assessment_has_attempts(uuid) to authenticated, service_role, orgekwo_deadline_admin;
+
+create or replace function public._has_verified_deadline_audit_in_tx(
+  p_assessment_id uuid,
+  p_old_due_at timestamptz,
+  p_new_due_at timestamptz
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+  select exists (
+    select 1
+    from public.assessment_deadline_audit_log dal
+    where dal.assessment_id = p_assessment_id
+      and dal.txid = pg_catalog.txid_current()
+      and dal.previous_due_at is not distinct from p_old_due_at
+      and dal.new_due_at is not distinct from p_new_due_at
+      and nullif(btrim(dal.reason), '') is not null
+  );
+$$;
+
+revoke all on function public._has_verified_deadline_audit_in_tx(uuid, timestamptz, timestamptz) from public, anon, authenticated;
+grant execute on function public._has_verified_deadline_audit_in_tx(uuid, timestamptz, timestamptz) to orgekwo_deadline_admin, service_role;
+
+create or replace function public._get_profile_display_name(target_user_id uuid)
+returns text
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $$
+  select p.display_name
+  from public.profiles p
+  where p.id = target_user_id
+  limit 1;
+$$;
+
+revoke all on function public._get_profile_display_name(uuid) from public, anon, authenticated;
+grant execute on function public._get_profile_display_name(uuid) to orgekwo_deadline_admin, service_role;
+
+create or replace function public.freeze_attempted_assessment_settings()
+returns trigger
+language plpgsql
+security invoker
+set search_path = pg_catalog, public, pg_temp
+as $$
+declare
+  is_deadline_reduction_or_clear boolean := false;
+begin
+  if public._assessment_has_attempts(old.id) then
     if new.class_id is distinct from old.class_id
        or new.course_id is distinct from old.course_id
        or new.pass_score_percent is distinct from old.pass_score_percent
@@ -959,14 +1164,26 @@ begin
       raise exception 'Core assessment settings cannot be changed after attempts exist.';
     end if;
 
-    -- Deadlines may only be extended once attempts exist, never shortened
-    if old.due_at is not null and new.due_at is not null and new.due_at < old.due_at then
-      raise exception 'Assessment due_at cannot be shortened after attempts exist.';
+    if new.due_at is distinct from old.due_at then
+      is_deadline_reduction_or_clear := (
+        (old.due_at is not null and new.due_at is null)
+        or (old.due_at is null and new.due_at is not null)
+        or (old.due_at is not null and new.due_at is not null and new.due_at < old.due_at)
+      );
+
+      if is_deadline_reduction_or_clear then
+        if pg_catalog.current_user is distinct from 'orgekwo_deadline_admin'
+           or not public._has_verified_deadline_audit_in_tx(old.id, old.due_at, new.due_at) then
+          raise exception 'Shortening, adding, or clearing assessment due_at after attempts exist requires admin_update_assessment_deadline() with an audit reason.';
+        end if;
+      end if;
     end if;
   end if;
   return new;
 end;
 $$;
+
+revoke all on function public.freeze_attempted_assessment_settings() from public, anon, authenticated;
 
 create or replace function public.freeze_attempted_question_changes()
 returns trigger
@@ -1008,7 +1225,7 @@ $$;
 create or replace function public.protect_assessment_attempt_integrity()
 returns trigger
 language plpgsql
-security definer
+security invoker
 set search_path = pg_catalog, public, auth, pg_temp
 as $$
 declare
@@ -1016,9 +1233,12 @@ declare
   existing_count integer;
   next_number integer;
   computed_max_points numeric(8,2);
-  in_trusted_rpc boolean;
+  is_trusted_caller boolean;
 begin
-  in_trusted_rpc := coalesce(pg_catalog.current_setting('theorylab.trusted_attempt_rpc', true), '') = 'on';
+  is_trusted_caller := (
+    pg_catalog.current_user in ('postgres', 'service_role')
+    or public.is_trusted_service_role()
+  );
 
   select * into target_assessment
   from public.assessments
@@ -1034,7 +1254,7 @@ begin
       pg_catalog.hashtext(new.user_id::text)
     );
 
-    if auth.uid() is not null and not public.is_admin() and not in_trusted_rpc then
+    if not is_trusted_caller then
       raise exception 'Assessment attempts must be started via start_assessment_attempt().';
     end if;
 
@@ -1070,10 +1290,69 @@ begin
 
   if tg_op = 'UPDATE' then
     new.created_at := old.created_at;
-    if auth.uid() is not null and not public.is_admin() and not in_trusted_rpc then
+    if not is_trusted_caller then
       raise exception 'Direct updates to assessment_attempts are prohibited; use trusted RPCs.';
     end if;
     return new;
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.protect_assessment_response_integrity()
+returns trigger
+language plpgsql
+security invoker
+set search_path = pg_catalog, public, auth, pg_temp
+as $$
+declare
+  parent_attempt public.assessment_attempts%rowtype;
+  linked_aq public.assessment_questions%rowtype;
+  is_trusted_caller boolean;
+begin
+  is_trusted_caller := (
+    pg_catalog.current_user in ('postgres', 'service_role')
+    or public.is_trusted_service_role()
+  );
+
+  if not is_trusted_caller then
+    raise exception 'Direct writes to assessment_responses are prohibited; use trusted RPCs.';
+  end if;
+
+  select * into parent_attempt
+  from public.assessment_attempts
+  where id = new.attempt_id;
+
+  if not found then
+    raise exception 'Referenced assessment attempt does not exist.';
+  end if;
+
+  select * into linked_aq
+  from public.assessment_questions
+  where id = new.assessment_question_id;
+
+  if not found or linked_aq.assessment_id <> parent_attempt.assessment_id then
+    raise exception 'assessment_question_id does not belong to this assessment attempt.';
+  end if;
+
+  if new.question_id <> linked_aq.question_id then
+    raise exception 'question_id must match the referenced assessment_question.';
+  end if;
+
+  if new.selected_option_id is not null then
+    if not exists (
+      select 1
+      from public.question_options qo
+      where qo.id = new.selected_option_id
+        and qo.question_id = new.question_id
+    ) then
+      raise exception 'selected_option_id does not belong to the referenced question.';
+    end if;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    new.created_at := old.created_at;
   end if;
 
   return new;
@@ -1318,8 +1597,8 @@ create policy assessment_questions_delete_lecturer_or_admin
     )
   );
 
--- Force learner attempts through start_assessment_attempt() / save_assessment_response() / submit_assessment_attempt()
-revoke insert on table public.assessment_attempts from authenticated;
+-- Force learner & educator attempts/responses strictly through trusted RPCs
+revoke insert, update, delete on table public.assessment_attempts from public, anon, authenticated;
 drop policy if exists assessment_attempts_insert_own on public.assessment_attempts;
 
 drop policy if exists assessment_attempts_update_own_or_admin on public.assessment_attempts;
@@ -1329,6 +1608,29 @@ create policy assessment_attempts_update_own_or_admin
   to authenticated
   using (public.is_admin())
   with check (public.is_admin());
+
+revoke insert, update, delete on table public.assessment_responses from public, anon, authenticated;
+drop policy if exists assessment_responses_insert_attempt_owner on public.assessment_responses;
+drop policy if exists assessment_responses_update_owner_lecturer_or_admin on public.assessment_responses;
+
+-- Least-privilege table & RLS access for dedicated orgekwo_deadline_admin role
+revoke all on table public.assessments from orgekwo_deadline_admin;
+grant select, update (due_at, updated_at) on table public.assessments to orgekwo_deadline_admin;
+
+drop policy if exists assessments_select_deadline_role on public.assessments;
+create policy assessments_select_deadline_role
+  on public.assessments
+  for select
+  to orgekwo_deadline_admin
+  using (true);
+
+drop policy if exists assessments_update_deadline_role on public.assessments;
+create policy assessments_update_deadline_role
+  on public.assessments
+  for update
+  to orgekwo_deadline_admin
+  using (true)
+  with check (true);
 
 drop policy if exists assessment_grading_audit_select_scoped on public.assessment_grading_audit_log;
 create policy assessment_grading_audit_select_scoped
@@ -1355,6 +1657,7 @@ set search_path = pg_catalog, public, auth, pg_temp
 as $$
 declare
   caller_id uuid := auth.uid();
+  is_service boolean := public.is_trusted_service_role();
   target_attempt public.assessment_attempts%rowtype;
   target_assessment public.assessments%rowtype;
   snap public.assessment_attempt_snapshots%rowtype;
@@ -1384,9 +1687,8 @@ declare
   next_status public.attempt_status;
   updated_attempt public.assessment_attempts%rowtype;
   actor_role_label text;
+  actor_display text;
 begin
-  perform pg_catalog.set_config('theorylab.trusted_attempt_rpc', 'on', true);
-
   select * into target_attempt
   from public.assessment_attempts
   where id = target_attempt_id
@@ -1396,13 +1698,23 @@ begin
     raise exception 'Assessment attempt not found.';
   end if;
 
-  if caller_id is not null then
+  if target_attempt.status::text = 'in_progress' then
+    raise exception 'Attempt must be submitted or expired before grading.';
+  end if;
+
+  if not is_service then
+    if caller_id is null or not public.is_active_account() then
+      raise exception 'Active authenticated account required to grade this attempt.';
+    end if;
     if not (
       public.is_admin()
       or public.is_attempt_lecturer(target_attempt_id)
       or target_attempt.user_id = caller_id
     ) then
       raise exception 'You do not have permission to grade this attempt.';
+    end if;
+    if target_attempt.status::text = 'graded' and not public.is_admin() then
+      raise exception 'Attempt is already graded; use admin_regrade_assessment_attempt().';
     end if;
   end if;
 
@@ -1411,11 +1723,12 @@ begin
   where id = target_attempt.assessment_id;
 
   actor_role_label := case
-    when caller_id is null then 'system'
+    when is_service then 'service_role'
     when public.is_admin() then 'administrator'
     when public.is_attempt_lecturer(target_attempt_id) then 'lecturer'
     else 'learner'
   end;
+  actor_display := coalesce(public._get_profile_display_name(caller_id), actor_role_label);
 
   for snap in
     select *
@@ -1684,6 +1997,7 @@ begin
     event_type,
     actor_id,
     actor_role,
+    actor_display_snapshot,
     new_points,
     previous_status,
     new_status,
@@ -1694,6 +2008,7 @@ begin
     'auto_grade',
     caller_id,
     actor_role_label,
+    actor_display,
     total_score_points,
     target_attempt.status::text,
     next_status::text,
@@ -1761,7 +2076,6 @@ begin
   if found then
     if (existing_active.expires_at is not null and now() > existing_active.expires_at)
        or (target_assessment.due_at is not null and now() > target_assessment.due_at) then
-      perform pg_catalog.set_config('theorylab.trusted_attempt_rpc', 'on', true);
       update public.assessment_attempts
       set status = 'expired'::public.attempt_status,
           submitted_at = coalesce(existing_active.expires_at, target_assessment.due_at, now())
@@ -1808,8 +2122,6 @@ begin
       computed_expires_at := target_assessment.due_at;
     end if;
   end if;
-
-  perform pg_catalog.set_config('theorylab.trusted_attempt_rpc', 'on', true);
 
   insert into public.assessment_attempts (
     assessment_id,
@@ -1894,8 +2206,6 @@ begin
     raise exception 'Question snapshot does not belong to this attempt.';
   end if;
 
-  perform pg_catalog.set_config('theorylab.trusted_attempt_rpc', 'on', true);
-
   insert into public.assessment_responses (
     attempt_id,
     assessment_question_id,
@@ -1970,8 +2280,6 @@ begin
     (att.expires_at is not null and now() > att.expires_at)
     or (assess.due_at is not null and now() > assess.due_at)
   );
-
-  perform pg_catalog.set_config('theorylab.trusted_attempt_rpc', 'on', true);
 
   update public.assessment_attempts
   set status = case
@@ -2162,8 +2470,6 @@ begin
   prev_points := resp.points_awarded;
   actor_role_label := case when public.is_admin() then 'administrator' else 'lecturer' end;
 
-  perform pg_catalog.set_config('theorylab.trusted_attempt_rpc', 'on', true);
-
   update public.assessment_responses
   set points_awarded = round(p_points_awarded, 2),
       is_correct = coalesce(p_is_correct, p_points_awarded >= snap.points::numeric),
@@ -2181,6 +2487,7 @@ begin
     event_type,
     actor_id,
     actor_role,
+    actor_display_snapshot,
     previous_points,
     new_points,
     previous_status,
@@ -2193,6 +2500,7 @@ begin
     case when p_finalize then 'manual_finalize' else 'manual_draft' end,
     caller_id,
     actor_role_label,
+    coalesce(public._get_profile_display_name(caller_id), actor_role_label),
     prev_points,
     round(p_points_awarded, 2),
     resp.manual_status,
@@ -2254,11 +2562,15 @@ set search_path = pg_catalog, public, auth, pg_temp
 as $$
 declare
   caller_id uuid := auth.uid();
+  is_service boolean := public.is_trusted_service_role();
   prev_att public.assessment_attempts%rowtype;
   regraded public.assessment_attempts%rowtype;
+  actor_role_label text;
 begin
-  if caller_id is not null and not public.is_admin() then
-    raise exception 'Administrator privileges required to regrade finalized attempts.';
+  if not is_service then
+    if caller_id is null or not public.is_active_account() or not public.is_admin() then
+      raise exception 'Administrator privileges required to regrade finalized attempts.';
+    end if;
   end if;
 
   select * into prev_att
@@ -2271,8 +2583,7 @@ begin
   end if;
 
   regraded := public.grade_assessment_attempt(target_attempt_id);
-
-  perform pg_catalog.set_config('theorylab.trusted_attempt_rpc', 'on', true);
+  actor_role_label := case when is_service then 'service_role' else 'administrator' end;
 
   update public.assessment_attempts
   set regraded_at = now(),
@@ -2286,6 +2597,7 @@ begin
     event_type,
     actor_id,
     actor_role,
+    actor_display_snapshot,
     previous_points,
     new_points,
     previous_status,
@@ -2296,7 +2608,8 @@ begin
     target_attempt_id,
     'regrade',
     caller_id,
-    'administrator',
+    actor_role_label,
+    coalesce(public._get_profile_display_name(caller_id), actor_role_label),
     prev_att.score_points,
     regraded.score_points,
     prev_att.status::text,
@@ -2540,22 +2853,256 @@ begin
 end;
 $$;
 
-revoke all on function public.save_assessment_response(uuid, uuid, uuid, jsonb, boolean) from public;
-grant execute on function public.save_assessment_response(uuid, uuid, uuid, jsonb, boolean) to authenticated;
+create or replace function public.admin_update_assessment_deadline(
+  p_assessment_id uuid,
+  p_new_due_at timestamptz,
+  p_reason text
+)
+returns public.assessments
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, pg_temp
+as $$
+declare
+  caller_id uuid := auth.uid();
+  is_service boolean := public.is_trusted_service_role();
+  target_assess public.assessments%rowtype;
+  updated_assess public.assessments%rowtype;
+  cleaned_reason text := nullif(btrim(p_reason), '');
+  actor_role_label text;
+  actor_display text;
+begin
+  if not is_service then
+    if caller_id is null or not public.is_active_account() or not public.is_admin() then
+      raise exception 'Administrator privileges required to override examination deadlines.';
+    end if;
+  end if;
 
-revoke all on function public.submit_assessment_attempt(uuid) from public;
-grant execute on function public.submit_assessment_attempt(uuid) to authenticated;
+  if cleaned_reason is null then
+    raise exception 'An administrative audit reason is required to override an examination deadline.';
+  end if;
 
-revoke all on function public.get_attempt_questions(uuid) from public;
-grant execute on function public.get_attempt_questions(uuid) to authenticated;
+  select * into target_assess
+  from public.assessments
+  where id = p_assessment_id
+  for update;
 
-revoke all on function public.manual_grade_assessment_response(uuid, numeric, boolean, text, boolean) from public;
-grant execute on function public.manual_grade_assessment_response(uuid, numeric, boolean, text, boolean) to authenticated;
+  if not found then
+    raise exception 'Assessment not found.';
+  end if;
 
-revoke all on function public.get_graded_attempt_review(uuid) from public;
-grant execute on function public.get_graded_attempt_review(uuid) to authenticated;
+  if p_new_due_at is not distinct from target_assess.due_at then
+    return target_assess;
+  end if;
 
-revoke all on function public.get_assessment_analytics(uuid) from public;
-grant execute on function public.get_assessment_analytics(uuid) to authenticated;
+  actor_role_label := case when is_service then 'service_role' else 'administrator' end;
+  actor_display := coalesce(public._get_profile_display_name(caller_id), actor_role_label);
+
+  insert into public.assessment_deadline_audit_log (
+    assessment_id,
+    assessment_title_snapshot,
+    actor_id,
+    actor_role,
+    actor_display_snapshot,
+    previous_due_at,
+    new_due_at,
+    reason,
+    txid,
+    created_at
+  ) values (
+    target_assess.id,
+    target_assess.title,
+    caller_id,
+    actor_role_label,
+    actor_display,
+    target_assess.due_at,
+    p_new_due_at,
+    cleaned_reason,
+    pg_catalog.txid_current(),
+    clock_timestamp()
+  );
+
+  update public.assessments
+  set due_at = p_new_due_at
+  where id = target_assess.id
+  returning * into updated_assess;
+
+  return updated_assess;
+end;
+$$;
+
+alter function public.admin_update_assessment_deadline(uuid, timestamptz, text)
+  owner to orgekwo_deadline_admin;
+
+revoke create on schema public from orgekwo_deadline_admin;
+
+alter default privileges for role orgekwo_deadline_admin in schema public
+  revoke all on tables from public, anon, authenticated;
+alter default privileges for role orgekwo_deadline_admin in schema public
+  revoke all on functions from public, anon, authenticated;
+
+-- Private Listening Audio Authorization & Storage Objects RLS
+create index if not exists idx_questions_audio_storage_path
+  on public.questions ((audio_data ->> 'storageObjectPath'))
+  where audio_data is not null;
+
+create or replace function public.can_read_assessment_audio_object(object_name text)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, auth, pg_temp
+as $$
+  select
+    auth.uid() is not null
+    and public.is_active_account()
+    and object_name ~ '^[0-9a-fA-F-]{36}/[A-Za-z0-9._-]+(?:/[A-Za-z0-9._-]+)*$'
+    and object_name !~ '(^|/)\.\.?(/|$)'
+    and exists (
+      select 1
+      from public.questions q
+      where q.audio_data is not null
+        and (q.audio_data ->> 'storageObjectPath') = object_name
+        and coalesce(q.audio_data ->> 'storageBucket', 'orgekwo-audio') = 'orgekwo-audio'
+        and (
+          public.is_admin()
+          or q.created_by = auth.uid()
+          or (public.is_lecturer() and q.is_platform_approved = true and q.status = 'published'::public.content_status)
+          or exists (
+            select 1
+            from public.assessment_questions aq
+            join public.assessments a on a.id = aq.assessment_id
+            where aq.question_id = q.id
+              and (
+                (public.is_lecturer() and a.class_id is not null and public.is_class_lecturer(a.class_id))
+                or (
+                  a.status = 'published'::public.content_status
+                  and (a.class_id is null or public.is_active_class_member(a.class_id))
+                  and exists (
+                    select 1
+                    from public.assessment_attempts aa
+                    where aa.assessment_id = a.id
+                      and aa.user_id = auth.uid()
+                  )
+                )
+              )
+          )
+        )
+    );
+$$;
+
+revoke all on function public.can_read_assessment_audio_object(text) from public, anon;
+grant execute on function public.can_read_assessment_audio_object(text) to authenticated, service_role;
+
+do $$
+begin
+  if exists (
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'storage' and c.relname = 'objects'
+  ) then
+    drop policy if exists orgekwo_audio_objects_select_assessment_authorized on storage.objects;
+    create policy orgekwo_audio_objects_select_assessment_authorized
+      on storage.objects
+      for select
+      to authenticated
+      using (
+        bucket_id = 'orgekwo-audio'
+        and public.is_active_account()
+        and (
+          (
+            (storage.foldername(name))[1] = auth.uid()::text
+            and public.is_valid_user_audio_path(auth.uid(), name)
+          )
+          or public.can_read_assessment_audio_object(name)
+        )
+      );
+  end if;
+end $$;
+
+revoke all on function public.start_assessment_attempt(uuid) from public, anon;
+grant execute on function public.start_assessment_attempt(uuid) to authenticated, service_role;
+
+revoke all on function public.grade_assessment_attempt(uuid) from public, anon, authenticated;
+grant execute on function public.grade_assessment_attempt(uuid) to service_role;
+
+revoke all on function public.admin_regrade_assessment_attempt(uuid, text) from public, anon;
+grant execute on function public.admin_regrade_assessment_attempt(uuid, text) to authenticated, service_role;
+
+revoke all on function public.admin_update_assessment_deadline(uuid, timestamptz, text) from public, anon;
+grant execute on function public.admin_update_assessment_deadline(uuid, timestamptz, text) to authenticated, service_role;
+
+revoke all on function public.save_assessment_response(uuid, uuid, uuid, jsonb, boolean) from public, anon;
+grant execute on function public.save_assessment_response(uuid, uuid, uuid, jsonb, boolean) to authenticated, service_role;
+
+revoke all on function public.submit_assessment_attempt(uuid) from public, anon;
+grant execute on function public.submit_assessment_attempt(uuid) to authenticated, service_role;
+
+revoke all on function public.get_attempt_questions(uuid) from public, anon;
+grant execute on function public.get_attempt_questions(uuid) to authenticated, service_role;
+
+revoke all on function public.manual_grade_assessment_response(uuid, numeric, boolean, text, boolean) from public, anon;
+grant execute on function public.manual_grade_assessment_response(uuid, numeric, boolean, text, boolean) to authenticated, service_role;
+
+revoke all on function public.get_graded_attempt_review(uuid) from public, anon;
+grant execute on function public.get_graded_attempt_review(uuid) to authenticated, service_role;
+
+revoke all on function public.get_assessment_analytics(uuid) from public, anon;
+grant execute on function public.get_assessment_analytics(uuid) to authenticated, service_role;
+
+-- Catalog Verification Assertions for Dedicated Deadline Role Boundaries
+do $$
+declare
+  v_role pg_roles%rowtype;
+  v_proc_count integer;
+  v_member_roles text[];
+  v_table_owner_count integer;
+begin
+  select * into v_role from pg_roles where rolname = 'orgekwo_deadline_admin';
+  if not found or v_role.rolcanlogin or v_role.rolinherit or v_role.rolsuper or v_role.rolbypassrls then
+    raise exception 'orgekwo_deadline_admin role flags violated.';
+  end if;
+
+  select count(*) into v_proc_count
+  from pg_proc p
+  join pg_roles r on r.oid = p.proowner
+  where r.rolname = 'orgekwo_deadline_admin';
+
+  if v_proc_count <> 1
+     or not exists (
+       select 1
+       from pg_proc p
+       join pg_namespace n on n.oid = p.pronamespace
+       join pg_roles r on r.oid = p.proowner
+       where n.nspname = 'public'
+         and p.proname = 'admin_update_assessment_deadline'
+         and p.prosecdef = true
+         and r.rolname = 'orgekwo_deadline_admin'
+     ) then
+    raise exception 'Unexpected function ownership for orgekwo_deadline_admin.';
+  end if;
+
+  if has_schema_privilege('orgekwo_deadline_admin', 'public', 'CREATE') then
+    raise exception 'orgekwo_deadline_admin must not retain CREATE on schema public.';
+  end if;
+
+  select count(*) into v_table_owner_count
+  from pg_class c
+  join pg_roles r on r.oid = c.relowner
+  where r.rolname = 'orgekwo_deadline_admin';
+  if v_table_owner_count <> 0 then
+    raise exception 'orgekwo_deadline_admin must own zero relations.';
+  end if;
+
+  select array_agg(m.rolname order by m.rolname) into v_member_roles
+  from pg_auth_members am
+  join pg_roles g on g.oid = am.roleid
+  join pg_roles m on m.oid = am.member
+  where g.rolname = 'orgekwo_deadline_admin';
+  if v_member_roles is distinct from array['postgres'] then
+    raise exception 'Unexpected members in orgekwo_deadline_admin: %', v_member_roles;
+  end if;
+end $$;
 
 commit;

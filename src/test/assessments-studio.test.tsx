@@ -7,7 +7,10 @@ import { ExamBuilderPanel } from "@/components/assessments/ExamBuilderPanel";
 import { ManualMarkingWorkspace } from "@/components/assessments/ManualMarkingWorkspace";
 import { assessmentService } from "@/services";
 import type { ActiveAttemptBundle, AttemptReviewBundle } from "@/services/contracts";
-import { createSupabaseAssessmentService } from "@/services/supabase-assessments";
+import {
+  createSupabaseAssessmentService,
+  normalizeListeningFilename,
+} from "@/services/supabase-assessments";
 
 vi.mock("@/components/music/Staff", () => ({
   Staff: ({ label }: { label?: string }) => (
@@ -311,5 +314,51 @@ describe("Assessment Studio Components & Service Boundaries", () => {
     expect(
       screen.getByText(/Build and schedule examinations strictly for the classes you teach/i),
     ).toBeInTheDocument();
+  });
+
+  it("normalizes listening audio filenames safely for Storage path RLS validation", () => {
+    expect(normalizeListeningFilename("..\\..\\Übung №1..preview.mp3", "audio/mpeg")).toBe(
+      "Ubung-No1-preview.mp3",
+    );
+    expect(normalizeListeningFilename("...", "audio/wav")).toBe("audio-prompt.wav");
+    expect(normalizeListeningFilename("Etude in C#.flac", "audio/flac")).toBe("Etude-in-C.flac");
+  });
+
+  it("disambiguates student profile FK and excludes nonexistent full_name on attempt queues", async () => {
+    const orderSpy = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: "att-9",
+          assessment_id: "assess-1",
+          user_id: "user-9",
+          attempt_number: 1,
+          status: "submitted",
+          started_at: "2026-12-08T01:00:00Z",
+          manual_review_required: true,
+          assessments: { title: "Stage I Exam", level: "beginner" },
+          profiles: { display_name: "Ada Lovelace" },
+        },
+      ],
+      error: null,
+    });
+    const inSpy = vi.fn().mockReturnValue({ order: orderSpy });
+    const eqSpy = vi.fn().mockReturnValue({ in: inSpy });
+    const selectSpy = vi.fn().mockReturnValue({ eq: eqSpy });
+    const fromSpy = vi.fn().mockReturnValue({ select: selectSpy });
+
+    const mockClient = { from: fromSpy } as unknown as Parameters<
+      typeof createSupabaseAssessmentService
+    >[0];
+    const svc = createSupabaseAssessmentService(mockClient);
+
+    const res = await svc.listPendingManualAttempts();
+    expect(fromSpy).toHaveBeenCalledWith("assessment_attempts");
+    expect(selectSpy).toHaveBeenCalledWith(
+      "*, assessments(title, level), profiles!assessment_attempts_user_id_fkey(display_name)",
+    );
+    expect(res.status).toBe("ok");
+    if (res.status === "ok") {
+      expect(res.data[0]?.studentName).toBe("Ada Lovelace");
+    }
   });
 });

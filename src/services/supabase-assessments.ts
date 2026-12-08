@@ -53,6 +53,58 @@ const ALLOWED_AUDIO_MIMES = new Set([
   "audio/webm",
 ]);
 
+const MIME_TO_EXTENSION: Record<string, string> = {
+  "audio/mpeg": "mp3",
+  "audio/mp3": "mp3",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/wave": "wav",
+  "audio/ogg": "ogg",
+  "audio/flac": "flac",
+  "audio/aac": "aac",
+  "audio/mp4": "m4a",
+  "audio/m4a": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/webm": "webm",
+};
+
+/**
+ * Produces an ASCII-safe `<stem>.<ext>` filename that strictly complies with
+ * database `is_valid_user_audio_path` regex and path-traversal guards.
+ */
+export function normalizeListeningFilename(rawName: string, mimeType?: string): string {
+  const nfkd = (rawName || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  const leaf = nfkd.split(/[\\/]/).pop() ?? "";
+  const dotIdx = leaf.lastIndexOf(".");
+  const rawStem = dotIdx > 0 ? leaf.slice(0, dotIdx) : leaf;
+  const rawExt = dotIdx > 0 ? leaf.slice(dotIdx + 1) : "";
+
+  const cleanExtRaw = rawExt
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 8);
+  const fallbackExt = (mimeType && MIME_TO_EXTENSION[mimeType.toLowerCase()]) || "audio";
+  const ext = cleanExtRaw.length > 0 ? cleanExtRaw : fallbackExt;
+
+  const cleanStem = rawStem
+    .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^[-_]+|[-_]+$/g, "")
+    .slice(0, 64);
+
+  const stem = cleanStem.length > 0 ? cleanStem : "audio-prompt";
+  return `${stem}.${ext}`;
+}
+
+function buildListeningObjectPath(userId: string, rawName: string, mimeType?: string): string {
+  const randomSuffix =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  const normalized = normalizeListeningFilename(rawName, mimeType);
+  return `${userId}/assessment-audio/${Date.now()}-${randomSuffix}-${normalized}`.slice(0, 240);
+}
+
 interface RawOptionRow {
   id?: string;
   question_id?: string;
@@ -123,7 +175,7 @@ interface RawAttemptRow {
   assessment_id?: string;
   assessments?: { title?: string; level?: string } | null;
   user_id?: string;
-  profiles?: { display_name?: string | null; full_name?: string | null } | null;
+  profiles?: { display_name?: string | null } | null;
   attempt_number?: number;
   status?: string;
   started_at?: string;
@@ -321,10 +373,7 @@ function mapAttemptSummary(row: RawAttemptRow): AssessmentAttemptSummary {
     assessmentTitle: row.assessments?.title ? String(row.assessments.title) : undefined,
     assessmentLevel: row.assessments?.level ? asLevelId(row.assessments.level) : undefined,
     userId: String(row.user_id ?? ""),
-    studentName:
-      row.profiles?.display_name || row.profiles?.full_name
-        ? String(row.profiles.display_name ?? row.profiles.full_name)
-        : null,
+    studentName: row.profiles?.display_name ? String(row.profiles.display_name) : null,
     attemptNumber: Number(row.attempt_number ?? 1),
     status: asAttemptStatus(row.status),
     startedAt: String(row.started_at ?? ""),
@@ -888,7 +937,7 @@ export function createSupabaseAssessmentService(
         return { status: "ok", data: data.signedUrl };
       }
 
-      if (bucket !== FALLBACK_AUDIO_BUCKET) {
+      if (!audio.storageBucket && bucket !== FALLBACK_AUDIO_BUCKET) {
         const fb = await client.storage
           .from(FALLBACK_AUDIO_BUCKET)
           .createSignedUrl(audio.storageObjectPath, 900);
@@ -907,6 +956,15 @@ export function createSupabaseAssessmentService(
 
     async uploadListeningAudio(userId, file) {
       if (!client) return notConfigured("Listening audio upload");
+      const {
+        data: { user },
+      } = await client.auth.getUser();
+      if (!user) {
+        return unavailable("Sign in before uploading listening prompt audio.");
+      }
+      if (userId && userId !== user.id) {
+        return unavailable("Audio uploads must target the signed-in educator's folder.");
+      }
       if (!ALLOWED_AUDIO_MIMES.has(file.type)) {
         return unavailable(
           "Unsupported audio format. Upload WAV, MP3, OGG, FLAC, AAC, M4A, or WebM audio.",
@@ -916,8 +974,7 @@ export function createSupabaseAssessmentService(
         return unavailable("Listening prompt audio exceeds 50 MB.");
       }
 
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const objectPath = `${userId}/assessment-audio/${Date.now()}-${safeName}`;
+      const objectPath = buildListeningObjectPath(user.id, file.name, file.type);
 
       const { error } = await client.storage.from(DEFAULT_AUDIO_BUCKET).upload(objectPath, file, {
         contentType: file.type,
@@ -1165,7 +1222,9 @@ export function createSupabaseAssessmentService(
       if (!client) return notConfigured("Assessment attempts list");
       const { data, error } = await client
         .from("assessment_attempts")
-        .select("*, assessments(title, level), profiles(display_name, full_name)")
+        .select(
+          "*, assessments(title, level), profiles!assessment_attempts_user_id_fkey(display_name)",
+        )
         .eq("assessment_id", assessmentId)
         .order("started_at", { ascending: false });
 
@@ -1180,7 +1239,9 @@ export function createSupabaseAssessmentService(
       if (!client) return notConfigured("Manual marking queue");
       const { data, error } = await client
         .from("assessment_attempts")
-        .select("*, assessments(title, level), profiles(display_name, full_name)")
+        .select(
+          "*, assessments(title, level), profiles!assessment_attempts_user_id_fkey(display_name)",
+        )
         .eq("manual_review_required", true)
         .in("status", ["submitted", "expired"])
         .order("submitted_at", { ascending: true });

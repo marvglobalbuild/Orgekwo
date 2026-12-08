@@ -362,7 +362,8 @@ where id in (
   '10000000-0000-4000-8000-000000000014',
   '10000000-0000-4000-8000-000000000015',
   '10000000-0000-4000-8000-000000000016'
-);
+)
+and status = 'draft';
 
 -- Platform-level assessments (class_id IS NULL -> independent learners + students)
 insert into public.assessments (
@@ -440,6 +441,7 @@ where id in (
   '40000000-0000-4000-8000-000000000002',
   '40000000-0000-4000-8000-000000000003',
   '40000000-0000-4000-8000-000000000004'
-);
+)
+and status = 'draft';
 
 commit;
