@@ -777,6 +777,11 @@ begin
       if new.created_by is distinct from old.created_by then
         raise exception 'Assessment owner cannot be reassigned.';
       end if;
+      if new.admin_explanations_released is distinct from old.admin_explanations_released
+         and new.admin_explanations_released = true
+         and (new.due_at is not null or new.max_attempts is not null) then
+        raise exception 'Explanations on timed/closed or attempt-limited assessments are released strictly after close date and exhausted attempts.';
+      end if;
     end if;
   end if;
 

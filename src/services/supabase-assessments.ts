@@ -643,12 +643,18 @@ export function createSupabaseAssessmentService(
       };
     },
 
-    async listManagedAssessments() {
+    async listManagedAssessments(includePlatform = true) {
       if (!client) return notConfigured("Managed examinations");
-      const { data, error } = await client
+      let query = client
         .from("assessments")
         .select("*, classes(name), assessment_questions(id, points)")
         .order("updated_at", { ascending: false });
+
+      if (!includePlatform) {
+        query = query.not("class_id", "is", null);
+      }
+
+      const { data, error } = await query;
 
       if (error) return unavailable(mapSupabaseError(error, "Unable to load examinations."));
       return {

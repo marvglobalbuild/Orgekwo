@@ -84,7 +84,7 @@ export function ExamBuilderPanel({
     setLoading(true);
     setErrorMsg(null);
     const [assessRes, classRes, qRes] = await Promise.all([
-      assessmentService.listManagedAssessments(),
+      assessmentService.listManagedAssessments(isAdmin),
       assessmentService.listEducatorClasses(),
       assessmentService.listQuestions({ status: "published" }),
     ]);

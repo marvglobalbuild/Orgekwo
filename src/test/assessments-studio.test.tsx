@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AttemptReviewView } from "@/components/assessments/AttemptReviewView";
 import { AttemptRunnerView } from "@/components/assessments/AttemptRunnerView";
+import { ExamBuilderPanel } from "@/components/assessments/ExamBuilderPanel";
 import { ManualMarkingWorkspace } from "@/components/assessments/ManualMarkingWorkspace";
 import { assessmentService } from "@/services";
 import type { ActiveAttemptBundle, AttemptReviewBundle } from "@/services/contracts";
@@ -286,5 +287,29 @@ describe("Assessment Studio Components & Service Boundaries", () => {
         }),
       ),
     );
+  });
+
+  it("scopes ExamBuilderPanel strictly to owned classes for lecturers", async () => {
+    const listAssessSpy = vi.spyOn(assessmentService, "listManagedAssessments").mockResolvedValue({
+      status: "ok",
+      data: [],
+    });
+    vi.spyOn(assessmentService, "listEducatorClasses").mockResolvedValue({
+      status: "ok",
+      data: [],
+    });
+    vi.spyOn(assessmentService, "listQuestions").mockResolvedValue({
+      status: "ok",
+      data: [],
+    });
+
+    render(<ExamBuilderPanel isAdmin={false} />);
+
+    await waitFor(() => expect(listAssessSpy).toHaveBeenCalledWith(false));
+    const newExamBtn = screen.getByRole("button", { name: /New Examination/i });
+    expect(newExamBtn).toBeDisabled();
+    expect(
+      screen.getByText(/Build and schedule examinations strictly for the classes you teach/i),
+    ).toBeInTheDocument();
   });
 });

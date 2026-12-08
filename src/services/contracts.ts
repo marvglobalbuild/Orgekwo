@@ -469,7 +469,9 @@ export interface AssessmentStudioService extends AssessmentService {
 
   // Assessments Management & Discovery
   listAccessibleAssessments(): Promise<ServiceResult<AssessmentSummaryRecord[]>>;
-  listManagedAssessments(): Promise<ServiceResult<AssessmentSummaryRecord[]>>;
+  listManagedAssessments(
+    includePlatform?: boolean,
+  ): Promise<ServiceResult<AssessmentSummaryRecord[]>>;
   getAssessmentDetail(assessmentId: string): Promise<ServiceResult<AssessmentDetailRecord>>;
   saveAssessment(input: SaveAssessmentInput): Promise<ServiceResult<AssessmentDetailRecord>>;
   setAssessmentStatus(

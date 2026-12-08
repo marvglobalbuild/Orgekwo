@@ -109,6 +109,7 @@ def test_migration_0004_enforces_manual_pending_and_explanation_gate():
     assert "is_attempt_explanation_released" in lower
     assert "assess.due_at is null or now() < assess.due_at" in lower
     assert "completed_count >= assess.max_attempts" in lower
+    assert "new.admin_explanations_released = true" in lower
     assert "forgekwo-v1" in lower or "'orgekwo-v1'" in lower
 
 
